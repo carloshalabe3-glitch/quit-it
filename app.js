@@ -1423,6 +1423,12 @@
     $('detailRelapseCount').textContent = habit.relapses.length;
     var onLedger = Math.max(1, Math.floor((Date.now() - ledgerStart(habit)) / DAY) + 1);
     $('detailTrackingDays').textContent = onLedger;
+
+    // Share of ledger days with at least one relapse; several on one day count once.
+    var relapseDays = {};
+    habit.relapses.forEach(function (t) { relapseDays[new Date(t).toDateString()] = true; });
+    var share = Object.keys(relapseDays).length / onLedger * 100;
+    $('detailRelapseShare').textContent = share === 0 ? '0%' : share < 1 ? '<1%' : Math.round(share) + '%';
   }
 
   // ---------- patterns ----------
