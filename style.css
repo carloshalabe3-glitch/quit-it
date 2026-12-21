@@ -733,6 +733,9 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
 
 .cal-head { margin-bottom: 0.6rem; }
 .cal-head h2 { text-align: center; flex: 1; }
+.cal-title { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 0.3rem; }
+.cal-count { font-size: 0.75rem; font-weight: 600; color: var(--terra); background: var(--terra-wash); padding: 0.12rem 0.6rem; border-radius: 999px; font-variant-numeric: tabular-nums; }
+.cal-count.is-clean { color: var(--ink-3); background: var(--paper-2); }
 .cal-arrow {
   width: 40px;
   height: 40px;

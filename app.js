@@ -1424,6 +1424,10 @@
     var onLedger = Math.max(1, Math.floor((Date.now() - ledgerStart(habit)) / DAY) + 1);
     $('detailTrackingDays').textContent = onLedger;
 
+    // Average relapses per month over the whole ledger (months of 30.44 days, at least one).
+    var perMonth = habit.relapses.length / Math.max(1, onLedger / 30.44);
+    $('detailPerMonth').textContent = perMonth === 0 ? '0' : perMonth.toFixed(1).replace(/\.0$/, '');
+
     // Share of ledger days with at least one relapse; several on one day count once.
     var relapseDays = {};
     habit.relapses.forEach(function (t) { relapseDays[new Date(t).toDateString()] = true; });
@@ -1728,6 +1732,14 @@
     var month = viewDate.getMonth();
 
     $('calMonthLabel').textContent = viewDate.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+
+    // How many relapses this month holds; hidden for months before the ledger began.
+    var monthEnd = new Date(year, month + 1, 1).getTime();
+    var inMonth = habit.relapses.filter(function (ts) { return ts >= viewDate.getTime() && ts < monthEnd; }).length;
+    var countEl = $('calMonthCount');
+    countEl.classList.toggle('hidden', monthEnd <= ledgerStart(habit));
+    countEl.classList.toggle('is-clean', inMonth === 0);
+    countEl.textContent = inMonth === 0 ? 'No relapses' : inMonth === 1 ? '1 relapse' : inMonth + ' relapses';
 
     var relapseDays = {};
     habit.relapses.forEach(function (ts) {

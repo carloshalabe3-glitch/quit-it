@@ -219,6 +219,10 @@
         <div class="stat-num" id="detailRelapseCount">0</div>
       </div>
       <div class="stat">
+        <div class="stat-label">Per month</div>
+        <div class="stat-num" id="detailPerMonth">0</div>
+      </div>
+      <div class="stat">
         <div class="stat-label">Days on the ledger</div>
         <div class="stat-num" id="detailTrackingDays">0</div>
       </div>
@@ -238,7 +242,10 @@
     <section class="section detail-pane" data-pane="calendar">
       <div class="section-head cal-head">
         <button class="cal-arrow" id="calPrevBtn" aria-label="Previous month"><svg><use href="#sym-back"/></svg></button>
-        <h2 id="calMonthLabel"></h2>
+        <div class="cal-title">
+          <h2 id="calMonthLabel"></h2>
+          <span class="cal-count hidden" id="calMonthCount"></span>
+        </div>
         <button class="cal-arrow" id="calNextBtn" aria-label="Next month"><svg><use href="#sym-chev"/></svg></button>
       </div>
       <div class="cal-weekdays">
