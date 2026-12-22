@@ -41,6 +41,11 @@
   <symbol id="sym-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 10V7a4 4 0 018 0v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
   <symbol id="sym-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="sym-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="sym-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="sym-wave" viewBox="0 0 24 24"><path d="M2.5 9.5c2.4-3 4.8-3 7.1 0s4.8 3 7.1 0 3.5-2.6 4.8-1.7M2.5 16c2.4-3 4.8-3 7.1 0s4.8 3 7.1 0 3.5-2.6 4.8-1.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="sym-flag" viewBox="0 0 24 24"><path d="M6 21V4.5M6 5c4-2.5 7 2 12 0v8.5c-5 2-8-2.5-12 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="sym-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><g fill="currentColor"><circle cx="4.5" cy="6" r="1.4"/><circle cx="4.5" cy="12" r="1.4"/><circle cx="4.5" cy="18" r="1.4"/></g></symbol>
+  <symbol id="sym-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="6.6"/><circle cx="12" cy="12" r="2.6"/><path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.4 5.4l1.8 1.8M16.8 16.8l1.8 1.8M5.4 18.6l1.8-1.8M16.8 7.2l1.8-1.8"/></g></symbol>
   <symbol id="sym-delete" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
 </svg>
 
@@ -139,31 +144,20 @@
 <!-- ============ HOME SCREEN ============ -->
 <div id="homeScreen" class="screen hidden">
   <div class="app-shell home-shell">
-    <header class="masthead">
-      <div class="masthead-row">
-        <h1 class="wordmark"><svg class="wordmark-mark" viewBox="0 0 48 48" aria-hidden="true"><path d="M12 10v28"/><path d="M20 10v28"/><path d="M28 10v28"/><path d="M36 10v28"/><path d="M7 33L41 15"/></svg>Quit it</h1>
-        <nav class="masthead-nav">
-          <button class="nav-btn" id="viewToggleBtn">Grid</button>
-          <button class="nav-btn" id="overviewBtn">Settings</button>
-          <button class="nav-btn" id="lockNowBtn">Lock</button>
-        </nav>
+    <header class="home-head">
+      <h1 class="large-title">Quit It</h1>
+      <div class="glass-group">
+        <button id="lockNowBtn" aria-label="Lock now"><svg aria-hidden="true"><use href="#sym-lock"/></svg></button>
+        <button id="addHabitBtn" aria-label="Add a habit"><svg aria-hidden="true"><use href="#sym-plus"/></svg></button>
       </div>
-      <div class="dateline" id="homeDate"></div>
     </header>
-    <div id="quoteStrip" class="quote-strip">
-      <p class="quote-text" id="quoteText"></p>
-      <p class="quote-author" id="quoteAuthor"></p>
-    </div>
-    <p class="home-tip field-hint hidden" id="homeTip">Hold a habit for quick actions.</p>
     <div id="habitList" class="habit-list"></div>
+    <p class="home-tip field-hint hidden" id="homeTip">Hold a habit for quick actions.</p>
     <div id="emptyState" class="empty-state hidden">
-      <p class="empty-title">Nothing on the ledger right now.</p>
+      <p class="empty-title">Nothing here yet.</p>
       <p class="empty-sub">Add something you&rsquo;re quitting, or restore an archived habit from Settings.</p>
       <button class="btn btn-primary" id="emptyAddBtn">Add a habit</button>
     </div>
-  </div>
-  <div class="bottom-bar" id="homeBottomBar">
-    <button class="btn btn-primary btn-block" id="addHabitFab">Add a habit</button>
   </div>
 </div>
 
@@ -289,11 +283,9 @@
 
 <!-- ============ SETTINGS SCREEN ============ -->
 <div id="overviewScreen" class="screen hidden">
-  <div class="app-shell">
-    <header class="subhead">
-      <button class="nav-btn" id="overviewBackBtn">Back</button>
-      <h1 class="subhead-title">Settings</h1>
-      <span class="nav-spacer"></span>
+  <div class="app-shell tab-shell">
+    <header class="home-head">
+      <h1 class="large-title">Settings</h1>
     </header>
 
     <section class="section">
@@ -592,6 +584,30 @@
       <button class="btn btn-block" id="changePinCancel">Cancel</button>
     </div>
   </div>
+</div>
+
+<!-- ============ WHICH HABIT (I'm triggered, from Home) ============ -->
+<div id="pickSheet" class="sheet-backdrop hidden" data-sheet>
+  <div class="sheet sheet-compact" role="dialog" aria-modal="true" aria-labelledby="pickTitle">
+    <div class="sheet-handle"></div>
+    <h2 id="pickTitle">Which one?</h2>
+    <div id="pickList" class="pick-list"></div>
+    <div class="sheet-actions">
+      <button class="btn btn-block" id="pickCancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ FLOATING CONTROLS (Home and Settings) ============
+     Outside the screens, so their slide animations never move it. -->
+<div id="dock" class="dock hidden">
+  <div class="home-action" id="homeAction">
+    <button class="trigger-pill" id="homeTriggerBtn"><svg aria-hidden="true"><use href="#sym-wave"/></svg>I&rsquo;m triggered</button>
+  </div>
+<nav id="tabBar" class="tab-bar" aria-label="Main">
+  <button class="tab-item" data-tab-screen="home"><svg aria-hidden="true"><use href="#sym-list"/></svg><span>Habits</span></button>
+  <button class="tab-item" data-tab-screen="overview"><svg aria-hidden="true"><use href="#sym-gear"/></svg><span>Settings</span></button>
+</nav>
 </div>
 
 <!-- ============ TOAST ============ -->

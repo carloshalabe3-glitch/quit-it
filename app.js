@@ -88,39 +88,6 @@
     { key: '1y', ms: 365 * DAY, title: '1 year clean' }
   ];
 
-  // Every quote below is checked against a primary source. Where the popular
-  // version is a paraphrase, the attribution says so.
-  var QUOTES = [
-    { text: 'Fall seven times, stand up eight.', author: 'Japanese proverb' },
-    { text: 'I’ve failed over and over and over again in my life. And that is why I succeed.', author: 'Michael Jordan' },
-    { text: 'The only way to do great work is to love what you do.', author: 'Steve Jobs' },
-    { text: 'The impediment to action advances action. What stands in the way becomes the way.', author: 'Marcus Aurelius, Meditations 5.20' },
-    { text: 'Waste no more time arguing about what a good man should be. Be one.', author: 'Marcus Aurelius, Meditations 10.16' },
-    { text: 'Turn your wounds into wisdom.', author: 'Oprah Winfrey' },
-    { text: 'You cannot swim for new horizons until you have courage to lose sight of the shore.', author: 'William Faulkner' },
-    { text: 'Strength does not come from winning. Your struggles develop your strengths.', author: 'Arnold Schwarzenegger' },
-    { text: 'Whether you think you can or you think you can’t, you’re right.', author: 'Henry Ford' },
-    { text: 'Ever tried. Ever failed. No matter. Try again. Fail again. Fail better.', author: 'Samuel Beckett, Worstward Ho' },
-    { text: 'When we are no longer able to change a situation, we are challenged to change ourselves.', author: 'Viktor Frankl, Man’s Search for Meaning' },
-    { text: 'A journey of a thousand miles begins with a single step.', author: 'Laozi, Tao Te Ching' },
-    { text: 'We are what we repeatedly do. Excellence, then, is not an act, but a habit.', author: 'Will Durant, on Aristotle' },
-    { text: 'How we spend our days is, of course, how we spend our lives.', author: 'Annie Dillard, The Writing Life' },
-    { text: 'Dripping water hollows out stone, not through force but through persistence.', author: 'Ovid, Epistulae ex Ponto' },
-    { text: 'If there is no struggle, there is no progress.', author: 'Frederick Douglass' },
-    { text: 'You may not control all the events that happen to you, but you can decide not to be reduced by them.', author: 'Maya Angelou, Letter to My Daughter' },
-    { text: 'Not everything that is faced can be changed, but nothing can be changed until it is faced.', author: 'James Baldwin' },
-    { text: 'Almost everything will work again if you unplug it for a few minutes, including you.', author: 'Anne Lamott' },
-    { text: 'No man is free who is not master of himself.', author: 'Epictetus' },
-    { text: 'We suffer more often in imagination than in reality.', author: 'Seneca, Letters to Lucilius' }
-  ];
-
-  function todaysQuote() {
-    var now = new Date();
-    var start = new Date(now.getFullYear(), 0, 0);
-    var dayOfYear = Math.floor((now - start) / DAY);
-    return QUOTES[dayOfYear % QUOTES.length];
-  }
-
   // ---------- storage ----------
 
   function freshData() {
@@ -475,6 +442,7 @@
   var state = {
     detailTab: 'calendar',
     detailFrom: 'home',
+    triggerFrom: 'detail',
     screen: 'lock',
     unlocked: false,
     preLockScreen: 'home',
@@ -514,7 +482,19 @@
         node.style.animation = '';
       }
     });
+    paintTabs(id === 'homeScreen' ? 'home' : id === 'overviewScreen' ? 'overview' : null);
     window.scrollTo(0, 0);
+  }
+
+  // The tab bar belongs to the two top-level screens only.
+  function paintTabs(name) {
+    $('dock').classList.toggle('hidden', !name);
+    $('dock').classList.toggle('on-home', name === 'home');
+    document.querySelectorAll('.tab-item').forEach(function (t) {
+      var on = t.dataset.tabScreen === name;
+      t.classList.toggle('is-active', on);
+      if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
+    });
   }
 
   // ---------- lock / setup ----------
@@ -772,7 +752,8 @@
       return;
     }
     var target = state.preLockScreen || 'home';
-    if (target === 'trigger' || target === 'onboard') target = state.currentHabitId ? 'detail' : 'home';
+    if (target === 'trigger') target = state.triggerFrom;
+    if (target === 'onboard') target = 'home';
     if (target === 'detail' && !findHabit(state.currentHabitId)) target = 'home';
     goToScreen(target);
     setTimeout(checkMilestones, 700);
@@ -923,49 +904,42 @@
 
   // ---------- navigation ----------
 
-  // Each step away from Home adds one history entry so Safari's swipe-back works;
-  // going back any other way pops it so history stays in step. A habit opened
-  // from Settings sits two steps deep and goes back to Settings.
-  var SUB_SCREENS = { detail: true, overview: true };
+  // Home and Settings are tabs. A habit sits one step above whichever tab it was
+  // opened from, and adds one history entry so Safari's swipe-back works;
+  // going back any other way pops it so history stays in step.
   var ignoreNextPop = false;
 
   function historyDepth() {
     return history.state && history.state.sub ? (history.state.depth || 1) : 0;
   }
 
-  function screenDepth(name) {
-    if (name === 'home') return 0;
-    return name === 'detail' && state.detailFrom === 'overview' ? 2 : 1;
-  }
+  function backTarget() { return state.detailFrom; }
 
-  function backTarget() {
-    return state.screen === 'detail' && state.detailFrom === 'overview' ? 'overview' : 'home';
+  function setCurrentHabit(id) {
+    if (id !== state.currentHabitId) state.calendarOffset = 0;
+    state.currentHabitId = id;
   }
 
   function goToScreen(name, habitId, direction, fromHistory) {
     var from = state.screen;
     state.screen = name;
-    if (habitId) {
-      if (habitId !== state.currentHabitId) state.calendarOffset = 0;
-      state.currentHabitId = habitId;
-    }
+    if (habitId) setCurrentHabit(habitId);
     if (name === 'detail' && (from === 'home' || from === 'overview')) state.detailFrom = from;
-    if (!fromHistory && (SUB_SCREENS[name] || name === 'home')) {
-      var have = historyDepth(), want = screenDepth(name);
+    if (!fromHistory && (name === 'detail' || name === 'home' || name === 'overview')) {
+      var have = historyDepth(), want = name === 'detail' ? 1 : 0;
       if (want < have) { ignoreNextPop = true; history.go(want - have); }
-      while (have < want) history.pushState({ sub: true, depth: ++have }, '');
+      if (want > have) history.pushState({ sub: true, depth: 1 }, '');
     }
     if (from === 'trigger' && name !== 'trigger') {
       clearInterval(triggerTimerHandle);
       stopBreathing();
       inkStop();
-      applyTheme();
     }
+    applyTheme();
     if (!direction) {
-      if (name === 'detail' && from === 'home') direction = 'push';
-      else if (name === 'home' && (from === 'detail' || from === 'overview')) direction = 'pop';
-      else if (name === 'overview' && from === 'home') direction = 'push';
-      else if (name === 'overview' && from === 'detail') direction = 'pop';
+      if (name === 'detail' && (from === 'home' || from === 'overview')) direction = 'push';
+      else if (from === 'detail' && (name === 'home' || name === 'overview')) direction = 'pop';
+      else if ((name === 'home' && from === 'overview') || (name === 'overview' && from === 'home')) direction = 'instant';
     }
     if (name === 'home') { renderHome(); showScreenEl('homeScreen', direction); }
     else if (name === 'detail') { renderDetail(state.currentHabitId, { enter: true }); showScreenEl('detailScreen', direction); }
@@ -976,17 +950,14 @@
 
   window.addEventListener('popstate', function () {
     if (ignoreNextPop) { ignoreNextPop = false; return; }
-    if (historyDepth() > 0) {
-      // One step back from a habit opened in Settings.
-      if (state.detailFrom !== 'overview' || historyDepth() > 1) return;
-      if (!state.unlocked) { if (state.preLockScreen === 'detail' || state.preLockScreen === 'trigger') state.preLockScreen = 'overview'; }
-      else if (state.screen === 'detail' || state.screen === 'trigger') goToScreen('overview', null, 'instant', true);
+    if (historyDepth() > 0) return;
+    // Going back while locked never skips the PIN; it just changes where unlocking lands.
+    if (!state.unlocked) {
+      if (state.preLockScreen === 'detail' || (state.preLockScreen === 'trigger' && state.triggerFrom === 'detail')) state.preLockScreen = backTarget();
       return;
     }
-    // Going back while locked never skips the PIN; it just changes where unlocking lands.
-    if (!state.unlocked) { if (SUB_SCREENS[state.preLockScreen]) state.preLockScreen = 'home'; return; }
-    // Safari already animated its own swipe-back, so land on Home without another animation.
-    if (SUB_SCREENS[state.screen] || state.screen === 'trigger') goToScreen('home', null, 'instant', true);
+    // Safari already animated its own swipe-back, so land there without another animation.
+    if (state.screen === 'detail' || state.screen === 'trigger') goToScreen(backTarget(), null, 'instant', true);
   });
 
   // The installed home-screen app has no browser swipe-back, so drag from the left edge here.
@@ -999,6 +970,7 @@
     function paint(p) {
       screen.style.transform = 'translateX(' + (p * 100) + '%)';
       under.style.transform = 'translateX(' + (-30 + 30 * p) + '%)';
+      $('dock').style.transform = under.style.transform;
       under.style.setProperty('--shade', String(0.2 * (1 - p)));
     }
     function cleanup() {
@@ -1010,10 +982,13 @@
         under.style.removeProperty('--shade');
       }
       under = null;
+      document.body.classList.remove('tabs-under');
+      $('dock').style.transform = '';
+      $('dock').classList.remove('is-settling');
     }
 
     screen.addEventListener('touchstart', function (e) {
-      if (!SUB_SCREENS[state.screen] || under || e.touches[0].clientX > 22) return;
+      if (state.screen !== 'detail' || under || e.touches[0].clientX > 22) return;
       tracking = true; locked = false; dx = 0; speed = 0;
       startX = lastX = e.touches[0].clientX; startY = e.touches[0].clientY; lastT = e.timeStamp;
     }, { passive: true });
@@ -1028,7 +1003,8 @@
         target = backTarget();
         if (target === 'overview') renderOverview(); else renderHome();
         under = $(target + 'Screen');
-        document.body.classList.add('instant');
+        paintTabs(target);
+        document.body.classList.add('instant', 'tabs-under');
         under.classList.add('is-under');
         screen.classList.add('is-dragging');
       }
@@ -1047,11 +1023,12 @@
       screen.classList.remove('is-dragging');
       screen.classList.add(commit ? 'is-leaving' : 'is-settling');
       under.classList.add(commit ? 'is-leaving' : 'is-settling');
+      $('dock').classList.add('is-settling');
       paint(commit ? 1 : 0);
       setTimeout(function () {
         cleanup();
         if (commit) goToScreen(target, null, 'instant');
-        else document.body.classList.remove('instant');
+        else { paintTabs(null); document.body.classList.remove('instant'); }
       }, 260);
     }
     screen.addEventListener('touchend', end);
@@ -1137,14 +1114,13 @@
 
   function openHabitMenu(habit, card) {
     var items = [
-      { label: 'Log a relapse', icon: 'relapse', destructive: true, run: function () { state.currentHabitId = habit.id; openRelapseSheet(habit.id); } },
+      { label: 'Log a relapse', icon: 'relapse', destructive: true, run: function () { setCurrentHabit(habit.id); openRelapseSheet(habit.id); } },
       { label: 'Streak card', icon: 'card', run: function () { openStreakCard(habit.id); } },
       { label: 'Edit', icon: 'edit', run: function () { openHabitSheet(habit.id); } },
       { label: 'Archive', icon: 'archive', run: function () { archiveHabit(habit); } }
     ];
     var rect = card.getBoundingClientRect();
     var backdrop = el('div', 'ctx-backdrop');
-    // The preview is always the full list-style row (even from grid view), so nothing gets cut off.
     var preview = el('div', 'ctx-preview');
     var clone = card.cloneNode(true);
     clone.removeAttribute('style');
@@ -1190,57 +1166,42 @@
 
   function renderHome() {
     homeRefs = {};
-    var quote = todaysQuote();
-    $('quoteText').textContent = '“' + quote.text + '”';
-    $('quoteAuthor').textContent = quote.author;
-    $('homeDate').textContent = formatDateline(new Date());
-
     var list = activeHabits();
     var listEl = $('habitList');
-    var emptyEl = $('emptyState');
     listEl.innerHTML = '';
-    listEl.classList.toggle('grid-mode', data.viewMode === 'grid');
-    $('viewToggleBtn').textContent = data.viewMode === 'grid' ? 'List' : 'Grid';
-    $('viewToggleBtn').classList.toggle('hidden', list.length < 2);
-
     showTip($('homeTip'), 'home-hold', list.length > 0);
-
-    if (list.length === 0) {
-      emptyEl.classList.remove('hidden');
-      $('homeBottomBar').classList.add('hidden');
-      return;
-    }
-    emptyEl.classList.add('hidden');
-    $('homeBottomBar').classList.remove('hidden');
+    $('emptyState').classList.toggle('hidden', list.length > 0);
+    $('homeAction').classList.toggle('hidden', list.length === 0);
 
     list.forEach(function (habit, i) {
       var card = el('button', 'habit-card');
       card.type = 'button';
       card.style.setProperty('--i', i);
 
-      var top = el('div', 'habit-card-top');
-      var nameRow = el('div', 'habit-name-row');
-      if (habit.emoji) nameRow.appendChild(makeIconEl(habit.emoji, 'habit-emoji'));
-      nameRow.appendChild(el('span', 'habit-name-text', habit.name));
-      top.appendChild(nameRow);
-      var bestEl = el('span', 'habit-best eyebrow');
-      top.appendChild(bestEl);
+      var top = el('span', 'habit-card-top');
+      if (habit.emoji) top.appendChild(makeIconEl(habit.emoji, 'habit-emoji'));
+      top.appendChild(el('span', 'habit-name-text', habit.name));
+      var chev = useSymbol('sym-chev');
+      chev.setAttribute('class', 'habit-chev');
+      top.appendChild(chev);
       card.appendChild(top);
 
-      var streakRow = el('div', 'habit-streak-row');
+      var streakRow = el('span', 'habit-streak-row');
+      var figure = el('span', 'habit-figure');
       var numEl = el('span', 'habit-streak-num');
       var unitEl = el('span', 'habit-streak-unit');
-      streakRow.appendChild(numEl);
-      streakRow.appendChild(unitEl);
+      figure.appendChild(numEl);
+      figure.appendChild(unitEl);
+      streakRow.appendChild(figure);
       card.appendChild(streakRow);
 
-      var prog = el('div', 'habit-progress');
-      var track = el('div', 'progress');
+      var prog = el('span', 'habit-progress');
+      var track = el('span', 'bar');
       var fill = el('i');
       track.appendChild(fill);
-      var nextLabel = el('span', 'next-label');
+      var goal = el('span', 'habit-goal');
       prog.appendChild(track);
-      prog.appendChild(nextLabel);
+      prog.appendChild(goal);
       card.appendChild(prog);
 
       attachHoldMenu(card, habit);
@@ -1250,20 +1211,65 @@
       });
 
       listEl.appendChild(card);
-      homeRefs[habit.id] = { numEl: numEl, unitEl: unitEl, bestEl: bestEl, fill: fill, nextLabel: nextLabel };
+      homeRefs[habit.id] = { card: card, streakRow: streakRow, numEl: numEl, unitEl: unitEl, fill: fill, goal: goal };
       paintHomeCard(habit, homeRefs[habit.id]);
       // let the width transition run from 0
-      requestAnimationFrame(function () { paintProgress(habit, fill, nextLabel); });
+      requestAnimationFrame(function () { paintHomeProgress(habit, homeRefs[habit.id]); });
     });
   }
 
   function paintHomeCard(habit, ref) {
-    var parts = formatStreak(currentStreakMs(habit), true);
+    var ms = currentStreakMs(habit);
+    var parts = formatStreak(ms, true);
     ref.numEl.textContent = parts.value;
     ref.unitEl.textContent = parts.unit;
-    ref.bestEl.innerHTML = '';
-    ref.bestEl.appendChild(document.createTextNode('best '));
-    ref.bestEl.appendChild(el('b', '', formatDuration(bestStreakMs(habit))));
+    paintHomeTally(ref, Math.floor(ms / DAY), (ms % DAY) / DAY);
+    var next = nextMilestone(habit);
+    ref.card.setAttribute('aria-label', habit.name + ', ' + parts.value + ' ' + parts.unit + ' clean. ' +
+      (next ? 'Next goal ' + next.title.replace(' clean', '') + ', in ' + formatDuration(next.ms - ms) + '.' : 'Past every milestone.'));
+  }
+
+  // Up to 74 days (three rows with today) the tally sits beside the number; longer ones get the card's full
+  // width. It starts once there is a whole day to show.
+  var TALLY_BESIDE = 74;
+
+  function paintHomeTally(ref, days, frac) {
+    if (ref.tallyDays !== days) {
+      ref.tallyDays = days;
+      if (ref.tally) ref.tally.remove();
+      ref.tally = ref.tallyLive = null;
+      if (days < 1) return;
+      var wide = days > TALLY_BESIDE;
+      var W = wide ? 310 : 128;
+      var lay = wide ? tallyLayout(days + 1, W, 5, 64)
+        : { perRow: 5, pitch: W / 5, u: W / 5 / 44, rows: Math.ceil((days + 1) / 25) };
+      if (!wide) { lay.height = (lay.rows * 42 - 9) * lay.u; lay.stroke = 3.6 * lay.u; }
+      var used = wide ? W : Math.min(5, Math.ceil((days + 1) / 5)) * lay.pitch;
+      var svg = svgEl('svg', { viewBox: '0 0 ' + fx(used) + ' ' + fx(lay.height), class: 'home-tally' + (wide ? ' is-wide' : ''), 'aria-hidden': 'true' });
+      if (!wide) svg.style.width = fx(used) + 'px';
+      var done = '';
+      for (var i = 0; i < days; i++) done += tallyStroke(i, lay.perRow, lay.pitch, lay.u);
+      var today = tallyStroke(days, lay.perRow, lay.pitch, lay.u);
+      svg.appendChild(svgEl('path', { d: done, 'stroke-width': fx(lay.stroke) }));
+      svg.appendChild(svgEl('path', { d: today, 'stroke-width': fx(lay.stroke), class: 'is-ghost' }));
+      ref.tallyLive = svgEl('path', { d: today, 'stroke-width': fx(lay.stroke), class: 'is-live', pathLength: 1 });
+      svg.appendChild(ref.tallyLive);
+      ref.tally = svg;
+      ref.streakRow.classList.toggle('is-wide', wide);
+      ref.streakRow.appendChild(svg);
+    }
+    if (ref.tallyLive) ref.tallyLive.style.strokeDasharray = frac.toFixed(4) + ' 2';
+  }
+
+  function paintHomeProgress(habit, ref) {
+    var p = milestoneProgress(habit);
+    ref.fill.style.width = Math.round(p.ratio * 100) + '%';
+    var key = p.next ? p.next.title.replace(' clean', '') : 'All reached';
+    if (ref.goalKey === key) return;
+    ref.goalKey = key;
+    ref.goal.innerHTML = '';
+    ref.goal.appendChild(useSymbol('sym-flag'));
+    ref.goal.appendChild(el('span', '', key));
   }
 
   function paintProgress(habit, fill, label) {
@@ -2523,8 +2529,31 @@
     return choice;
   }
 
-  function openTrigger() {
+  // From Home it asks which habit first, unless there is only one.
+  function triggerFromHome() {
+    var list = activeHabits();
+    if (!list.length) return;
+    if (list.length === 1) { setCurrentHabit(list[0].id); openTrigger($('homeTriggerBtn')); return; }
+    var host = $('pickList');
+    host.innerHTML = '';
+    list.forEach(function (habit) {
+      var row = el('button', 'pick-row');
+      row.type = 'button';
+      row.appendChild(makeIconEl(habit.emoji || 'quit', 'habit-emoji'));
+      row.appendChild(el('span', 'habit-name-text', habit.name));
+      row.addEventListener('click', function () {
+        closeSheet('pickSheet');
+        setCurrentHabit(habit.id);
+        openTrigger($('homeTriggerBtn'));
+      });
+      host.appendChild(row);
+    });
+    openSheet('pickSheet');
+  }
+
+  function openTrigger(originEl) {
     if (triggerOpening) return;
+    state.triggerFrom = state.screen;
     hideToast();
     lastTriggerText = null;
     var text = pickActivity();
@@ -2539,9 +2568,9 @@
     triggerOpenedAt = Date.now();
     triggerOpening = true;
     // The page goes dark from the button outward, like ink let into water.
-    inkWipe(true, $('triggerBtn'), function () {
+    inkWipe(true, originEl, function () {
       triggerOpening = false;
-      if (!state.unlocked || state.screen !== 'detail') return;
+      if (!state.unlocked || state.screen !== state.triggerFrom) return;
       clearInterval(triggerTimerHandle);
       paintTriggerTimer();
       triggerTimerHandle = setInterval(paintTriggerTimer, 1000);
@@ -2563,12 +2592,12 @@
     stopBreathing();
     var stayed = Date.now() - triggerOpenedAt;
     dropMistappedUrge(findHabit(state.currentHabitId), stayed);
-    var dest = state.currentHabitId && findHabit(state.currentHabitId) ? 'detail' : 'home';
+    var dest = state.triggerFrom;
     // ...and draws back into the button it came from.
     inkWipe(false, null, function () {
       goToScreen(dest, null, 'instant');
       if (stayed >= 2 * MINUTE) showToast('You stayed with it for ' + formatDuration(stayed) + '.');
-      return dest === 'detail' ? $('triggerBtn') : null;
+      return dest === 'detail' ? $('triggerBtn') : $('homeTriggerBtn');
     });
   }
 
@@ -3132,7 +3161,8 @@
     action.textContent = opts.action || '';
     action.classList.toggle('hidden', !opts.action);
     action.onclick = opts.onAction ? function () { hideToast(); opts.onAction(); } : null;
-    toast.classList.toggle('above-bar', state.screen === 'home' && !$('homeBottomBar').classList.contains('hidden'));
+    toast.classList.toggle('above-tabs', state.screen === 'home' || state.screen === 'overview');
+    toast.classList.toggle('above-action', state.screen === 'home' && !$('homeAction').classList.contains('hidden'));
     toast.classList.remove('hidden');
     void toast.offsetWidth;
     toast.classList.add('is-open');
@@ -3153,6 +3183,7 @@
 
   var THEME_KEY = 'ledger.theme';
   var THEME_COLORS = { light: '#F7F4EC', dark: '#161513' };
+  var TAB_COLORS = { light: '#F1EDE1', dark: '#12110F' };   // --ground, behind Home and Settings
   var darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
   function themePref() {
@@ -3171,7 +3202,8 @@
     var dark = pref === 'dark' || (pref === 'auto' && !!darkQuery && darkQuery.matches);
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
     // The triggered screen is dark in either appearance.
-    setThemeColor(THEME_COLORS[dark || state.screen === 'trigger' ? 'dark' : 'light']);
+    var onTab = state.screen === 'home' || state.screen === 'overview';
+    setThemeColor((onTab ? TAB_COLORS : THEME_COLORS)[dark || state.screen === 'trigger' ? 'dark' : 'light']);
   }
 
   function setThemePref(pref) {
@@ -3214,7 +3246,7 @@
         var habit = findHabit(id);
         if (!habit) return;
         paintHomeCard(habit, homeRefs[id]);
-        paintProgress(habit, homeRefs[id].fill, homeRefs[id].nextLabel);
+        paintHomeProgress(habit, homeRefs[id]);
       });
     } else if (state.screen === 'detail' && detailRefs) {
       var h = findHabit(detailRefs.habitId);
@@ -3257,7 +3289,6 @@
     applyTextSize();
     document.addEventListener('visibilitychange', function () { if (!document.hidden) applyTextSize(); });
     wireEdgeSwipe($('detailScreen'));
-    wireEdgeSwipe($('overviewScreen'));
     wirePad('lock');
     wirePad('setup');
     wirePad('changePin');
@@ -3286,13 +3317,15 @@
     $('onboardAddBtn').addEventListener('click', function () { openHabitSheet(null); });
 
     // home
-    $('addHabitFab').addEventListener('click', function () { openHabitSheet(null); });
+    $('addHabitBtn').addEventListener('click', function () { openHabitSheet(null); });
     $('emptyAddBtn').addEventListener('click', function () { openHabitSheet(null); });
-    $('overviewBtn').addEventListener('click', function () { goToScreen('overview'); });
-    $('viewToggleBtn').addEventListener('click', function () {
-      data.viewMode = data.viewMode === 'grid' ? 'list' : 'grid';
-      saveData();
-      renderHome();
+    $('homeTriggerBtn').addEventListener('click', triggerFromHome);
+    $('pickCancel').addEventListener('click', function () { closeSheet('pickSheet'); });
+    document.querySelectorAll('.tab-item').forEach(function (t) {
+      t.addEventListener('click', function () {
+        if (state.screen === t.dataset.tabScreen) window.scrollTo({ top: 0, behavior: reduceMotion() ? 'auto' : 'smooth' });
+        else goToScreen(t.dataset.tabScreen);
+      });
     });
     $('lockNowBtn').addEventListener('click', relock);
 
@@ -3349,7 +3382,7 @@
     $('newMilestoneLabelInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') addCustomMilestone(state.currentHabitId); });
     $('lastRelapseCancel').addEventListener('click', function () { closeSheet('lastRelapseSheet'); });
     $('lastRelapseSave').addEventListener('click', saveLastRelapseSheet);
-    $('triggerBtn').addEventListener('click', openTrigger);
+    $('triggerBtn').addEventListener('click', function () { openTrigger($('triggerBtn')); });
     $('archiveBtn').addEventListener('click', function () {
       var habit = findHabit(state.currentHabitId);
       if (habit) archiveHabit(habit);
@@ -3367,7 +3400,6 @@
     });
 
     // settings
-    $('overviewBackBtn').addEventListener('click', function () { goToScreen('home'); });
     $('activitiesBtn').addEventListener('click', openActivities);
     $('backupBtn').addEventListener('click', openBackupSheet);
     $('backupCloseBtn').addEventListener('click', function () { closeSheet('backupSheet'); });
