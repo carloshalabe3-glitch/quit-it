@@ -437,9 +437,9 @@
 <div id="relapseSheet" class="sheet-backdrop hidden" data-sheet>
   <div class="sheet" role="dialog" aria-modal="true">
     <div class="sheet-handle"></div>
-    <h2>Log a relapse</h2>
-    <p class="sheet-text">The count restarts from the moment it happened. Nothing else changes: your history and your best streak stay exactly as they are.</p>
-    <div class="choice-list">
+    <h2 id="relapseTitle">Log a relapse</h2>
+    <p class="sheet-text" id="relapseText">The count restarts from the moment it happened. Nothing else changes: your history and your best streak stay exactly as they are.</p>
+    <div class="choice-list" id="relapseChoices">
       <button class="choice" id="relapseNowBtn">
         <span class="choice-title">It just happened</span>
         <span class="choice-sub">Restart the count from right now</span>
@@ -567,7 +567,7 @@
   <div class="sheet" role="dialog" aria-modal="true">
     <div class="sheet-handle"></div>
     <h2>Change your PIN</h2>
-    <p class="sheet-text sheet-text-center" id="changePinSub">Enter a new 4-digit PIN.</p>
+    <p class="sheet-text sheet-text-center" id="changePinSub">Enter your current PIN.</p>
     <div class="pin-inline">
       <div id="changePinDots" class="pin-dots">
         <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>

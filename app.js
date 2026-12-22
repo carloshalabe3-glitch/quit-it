@@ -474,6 +474,7 @@
 
   var state = {
     detailTab: 'calendar',
+    detailFrom: 'home',
     screen: 'lock',
     unlocked: false,
     preLockScreen: 'home',
@@ -689,17 +690,47 @@
   }
 
   function openChangePinSheet() {
-    state.changePinStage = 'create';
+    state.changePinStage = 'current';
     state.changePinFirst = null;
     state.changePinBuffer = '';
-    $('changePinSub').textContent = 'Enter a new 4-digit PIN.';
+    $('changePinSub').textContent = 'Enter your current PIN.';
     $('changePinError').textContent = '';
     renderPinDots('changePinDots', 0);
     openSheet('changePinSheet');
   }
 
+  // Wrong guesses here count toward the same limit as the lock screen; at the limit the app locks.
+  function checkCurrentPin() {
+    if (hashPin(state.changePinBuffer) === data.pinHash) {
+      data.pinFails = 0;
+      data.pinLockedUntil = 0;
+      saveData();
+      state.changePinStage = 'create';
+      state.changePinBuffer = '';
+      $('changePinSub').textContent = 'Enter a new 4-digit PIN.';
+      $('changePinError').textContent = '';
+      renderPinDots('changePinDots', 0);
+      return;
+    }
+    data.pinFails = (data.pinFails || 0) + 1;
+    var locked = data.pinFails >= PIN_MAX_FAILS;
+    if (locked) data.pinLockedUntil = Date.now() + PIN_COOLDOWN_MS;
+    saveData();
+    if (locked) { state.changePinBuffer = ''; relock(); return; }
+    $('changePinError').textContent = "That's not it.";
+    renderPinDots('changePinDots', 4, true);
+    shakeDots('changePinDots');
+    setTimeout(function () {
+      if (state.changePinStage !== 'current' || state.changePinBuffer.length < 4) return;
+      state.changePinBuffer = '';
+      renderPinDots('changePinDots', 0);
+    }, 450);
+  }
+
   function handleChangePinComplete() {
-    if (state.changePinStage === 'create') {
+    if (state.changePinStage === 'current') {
+      checkCurrentPin();
+    } else if (state.changePinStage === 'create') {
       state.changePinFirst = state.changePinBuffer;
       state.changePinBuffer = '';
       state.changePinStage = 'confirm';
@@ -721,6 +752,8 @@
         renderPinDots('changePinDots', 4, true);
         shakeDots('changePinDots');
         setTimeout(function () {
+          // Closed and reopened meanwhile: the sheet is asking for the current PIN again.
+          if (state.changePinStage !== 'confirm') return;
           state.changePinStage = 'create';
           state.changePinFirst = null;
           state.changePinBuffer = '';
@@ -890,10 +923,24 @@
 
   // ---------- navigation ----------
 
-  // Detail and Settings add one history entry so Safari's swipe-back works;
-  // returning Home any other way pops it so history stays in step.
+  // Each step away from Home adds one history entry so Safari's swipe-back works;
+  // going back any other way pops it so history stays in step. A habit opened
+  // from Settings sits two steps deep and goes back to Settings.
   var SUB_SCREENS = { detail: true, overview: true };
   var ignoreNextPop = false;
+
+  function historyDepth() {
+    return history.state && history.state.sub ? (history.state.depth || 1) : 0;
+  }
+
+  function screenDepth(name) {
+    if (name === 'home') return 0;
+    return name === 'detail' && state.detailFrom === 'overview' ? 2 : 1;
+  }
+
+  function backTarget() {
+    return state.screen === 'detail' && state.detailFrom === 'overview' ? 'overview' : 'home';
+  }
 
   function goToScreen(name, habitId, direction, fromHistory) {
     var from = state.screen;
@@ -902,10 +949,11 @@
       if (habitId !== state.currentHabitId) state.calendarOffset = 0;
       state.currentHabitId = habitId;
     }
-    if (!fromHistory) {
-      var inSub = history.state && history.state.sub;
-      if (SUB_SCREENS[name] && !inSub) history.pushState({ sub: true }, '');
-      else if (name === 'home' && inSub) { ignoreNextPop = true; history.back(); }
+    if (name === 'detail' && (from === 'home' || from === 'overview')) state.detailFrom = from;
+    if (!fromHistory && (SUB_SCREENS[name] || name === 'home')) {
+      var have = historyDepth(), want = screenDepth(name);
+      if (want < have) { ignoreNextPop = true; history.go(want - have); }
+      while (have < want) history.pushState({ sub: true, depth: ++have }, '');
     }
     if (from === 'trigger' && name !== 'trigger') {
       clearInterval(triggerTimerHandle);
@@ -917,6 +965,7 @@
       if (name === 'detail' && from === 'home') direction = 'push';
       else if (name === 'home' && (from === 'detail' || from === 'overview')) direction = 'pop';
       else if (name === 'overview' && from === 'home') direction = 'push';
+      else if (name === 'overview' && from === 'detail') direction = 'pop';
     }
     if (name === 'home') { renderHome(); showScreenEl('homeScreen', direction); }
     else if (name === 'detail') { renderDetail(state.currentHabitId, { enter: true }); showScreenEl('detailScreen', direction); }
@@ -927,7 +976,13 @@
 
   window.addEventListener('popstate', function () {
     if (ignoreNextPop) { ignoreNextPop = false; return; }
-    if (history.state && history.state.sub) return;
+    if (historyDepth() > 0) {
+      // One step back from a habit opened in Settings.
+      if (state.detailFrom !== 'overview' || historyDepth() > 1) return;
+      if (!state.unlocked) { if (state.preLockScreen === 'detail' || state.preLockScreen === 'trigger') state.preLockScreen = 'overview'; }
+      else if (state.screen === 'detail' || state.screen === 'trigger') goToScreen('overview', null, 'instant', true);
+      return;
+    }
     // Going back while locked never skips the PIN; it just changes where unlocking lands.
     if (!state.unlocked) { if (SUB_SCREENS[state.preLockScreen]) state.preLockScreen = 'home'; return; }
     // Safari already animated its own swipe-back, so land on Home without another animation.
@@ -935,10 +990,10 @@
   });
 
   // The installed home-screen app has no browser swipe-back, so drag from the left edge here.
-  // Like iOS, Home is already drawn underneath and slides in with a slight parallax.
+  // Like iOS, the screen you came from is already drawn underneath and slides in with a slight parallax.
   function wireEdgeSwipe(screen) {
     if (!window.navigator.standalone) return;
-    var under = null;
+    var under = null, target = 'home';
     var tracking = false, locked = false, startX = 0, startY = 0, dx = 0, lastX = 0, lastT = 0, speed = 0;
 
     function paint(p) {
@@ -970,8 +1025,9 @@
         if (Math.abs(mx) < 6 && Math.abs(my) < 6) return;
         if (Math.abs(my) > Math.abs(mx)) { tracking = false; return; }
         locked = true;
-        renderHome();
-        under = $('homeScreen');
+        target = backTarget();
+        if (target === 'overview') renderOverview(); else renderHome();
+        under = $(target + 'Screen');
         document.body.classList.add('instant');
         under.classList.add('is-under');
         screen.classList.add('is-dragging');
@@ -994,7 +1050,7 @@
       paint(commit ? 1 : 0);
       setTimeout(function () {
         cleanup();
-        if (commit) goToScreen('home', null, 'instant');
+        if (commit) goToScreen(target, null, 'instant');
         else document.body.classList.remove('instant');
       }, 260);
     }
@@ -2014,12 +2070,15 @@
     return t + '…';
   }
 
+  var cardHabitId = null;
   var cardBlob = null;
   var cardUrl = null;
 
   function openStreakCard(habitId) {
     var habit = findHabit(habitId);
     if (!habit) return;
+    cardHabitId = habitId;
+    cardBlob = null;
     var preview = $('cardPreview');
     preview.innerHTML = '';
     $('cardShareBtn').disabled = true;
@@ -2051,7 +2110,7 @@
   }
 
   function shareOrSaveCard() {
-    var habit = findHabit(state.currentHabitId);
+    var habit = findHabit(cardHabitId);
     if (!habit || !cardBlob) return;
     var link = $('cardDownloadLink');
     if ($('cardShareBtn').dataset.mode === 'share') {
@@ -2197,6 +2256,7 @@
         createdAt: since,
         lastRelapseAt: null,
         relapses: [],
+        urges: [],
         archived: false,
         milestonesHit: [],
         customMilestones: []
@@ -2230,14 +2290,16 @@
     habit.lastRelapseAt = Math.max.apply(null, habit.relapses);
     resyncMilestonesHit(habit);
     saveData();
-    if (state.screen === 'detail') renderDetail(habitId, { reset: true });
+    // An entry older than the current streak is history only; the count doesn't move.
+    var restarted = streakStart(habit) === ts;
+    if (state.screen === 'detail') renderDetail(habitId, { reset: restarted });
     else renderHome();
-    showToast('Logged. Counting from ' + (Date.now() - ts < MINUTE ? 'now.' : formatDateShort(ts) + '.'), {
+    showToast(restarted ? 'Logged. Counting from ' + (Date.now() - ts < MINUTE ? 'now.' : formatDateShort(ts) + '.') : 'Added to your history. Your streak hasn’t changed.', {
       action: 'Undo',
       duration: 6000,
       onAction: function () {
         removeRelapseEntry(habitId, ts, true);
-        showToast('Undone. The streak is back.');
+        showToast(restarted ? 'Undone. The streak is back.' : 'Undone.');
       }
     });
   }
@@ -2269,10 +2331,17 @@
 
   // --- log relapse sheet ---
 
-  function openRelapseSheet(habitId) {
+  // From the calendar the day is already chosen, so the sheet only asks for the
+  // time. It stays blank for past days: a made-up time would skew Patterns.
+  function openRelapseSheet(habitId, day) {
     var habit = findHabit(habitId);
     if (!habit) return;
     state.relapseMode = null;
+    $('relapseTitle').textContent = day ? 'Log a relapse on ' + formatDateShort(day.getTime()) + '?' : 'Log a relapse';
+    $('relapseText').textContent = day
+      ? 'Add the time, as close as you remember.'
+      : 'The count restarts from the moment it happened. Nothing else changes: your history and your best streak stay exactly as they are.';
+    $('relapseChoices').classList.toggle('hidden', !!day);
     $('relapseWhenFields').classList.add('hidden');
     $('relapseSaveBtn').classList.add('hidden');
     $('relapseError').textContent = '';
@@ -2282,6 +2351,11 @@
     $('relapseDate').value = dateInputValue(now);
     $('relapseDate').max = dateInputValue(now);
     $('relapseTime').value = timeInputValue(now);
+    if (day) {
+      chooseRelapseEarlier();
+      $('relapseDate').value = dateInputValue(day);
+      if (dateInputValue(day) !== dateInputValue(now)) $('relapseTime').value = '';
+    }
     openSheet('relapseSheet');
   }
 
@@ -2298,7 +2372,7 @@
     if (!habit) return;
     var errEl = $('relapseError');
     var ts = parseDateTimeInputs($('relapseDate').value, $('relapseTime').value);
-    if (isNaN(ts)) { errEl.textContent = 'Enter a date and time.'; return; }
+    if (isNaN(ts) || !$('relapseTime').value) { errEl.textContent = 'Enter a date and time.'; return; }
     if (ts > Date.now()) { errEl.textContent = "That's in the future. Pick a time up to now."; return; }
     closeSheet('relapseSheet');
     logRelapse(habit.id, ts);
@@ -3223,7 +3297,7 @@
     $('lockNowBtn').addEventListener('click', relock);
 
     // detail
-    $('detailBackBtn').addEventListener('click', function () { goToScreen('home'); });
+    $('detailBackBtn').addEventListener('click', function () { goToScreen(backTarget()); });
     $('detailEditBtn').addEventListener('click', function () { openHabitSheet(state.currentHabitId); });
     $('logRelapseBtn').addEventListener('click', function () { openRelapseSheet(state.currentHabitId); });
     $('relapseNowBtn').addEventListener('click', function () {
@@ -3257,9 +3331,7 @@
         return dt.getFullYear() === y && dt.getMonth() === m && dt.getDate() === d;
       });
       if (onDay.length === 0) {
-        var ts = new Date(y, m, d, 12, 0, 0, 0).getTime();
-        if (ts > Date.now()) ts = Date.now();
-        logRelapse(habit.id, ts);
+        openRelapseSheet(habit.id, new Date(y, m, d));
       } else {
         var target = onDay[onDay.length - 1];
         openConfirm('Remove this relapse?', 'It comes off the history. If it was the most recent one, your current streak will be recalculated from the entry before it.', function () {
