@@ -505,9 +505,10 @@
       state.setupStage = 'create';
       state.setupFirstPin = null;
       state.setupBuffer = '';
-      $('setupSub').textContent = 'Choose a 4-digit PIN. It locks this app every time you leave it.';
+      $('setupSub').textContent = 'Choose a 4-digit PIN.';
       renderPinDots('setupPinDots', 0);
       $('setupError').textContent = '';
+      applyTheme();
       showScreenEl('setupScreen');
     } else {
       state.screen = 'lock';
@@ -516,6 +517,7 @@
       $('lockSub').textContent = 'Enter your PIN';
       renderPinDots('pinDots', 0);
       $('lockError').textContent = '';
+      applyTheme();
       showScreenEl('lockScreen');
       refreshLockout();
       drawLockMark();
@@ -556,6 +558,8 @@
   function refreshLockout() {
     clearInterval(lockoutTimer);
     var remaining = lockoutRemaining();
+    var pad = document.querySelector('[data-pad="lock"]');
+    pad.classList.toggle('is-waiting', remaining > 0);
     if (remaining <= 0) {
       if (state.screen === 'lock' && $('lockError').textContent.indexOf('Wait') === 0) $('lockError').textContent = '';
       return;
@@ -564,10 +568,11 @@
       var r = lockoutRemaining();
       if (r <= 0) {
         clearInterval(lockoutTimer);
+        pad.classList.remove('is-waiting');
         $('lockError').textContent = '';
         return;
       }
-      $('lockError').textContent = 'Wait ' + Math.ceil(r / 1000) + 's before trying again.';
+      $('lockError').textContent = 'Wait ' + Math.ceil(r / 1000) + ' seconds.';
     }
     paint();
     lockoutTimer = setInterval(paint, 500);
@@ -641,7 +646,7 @@
       state.setupFirstPin = state.setupBuffer;
       state.setupBuffer = '';
       state.setupStage = 'confirm';
-      $('setupSub').textContent = 'Enter it once more to confirm.';
+      $('setupSub').textContent = 'Enter it again.';
       $('setupError').textContent = '';
       renderPinDots('setupPinDots', 0);
     } else {
@@ -661,7 +666,7 @@
           state.setupStage = 'create';
           state.setupFirstPin = null;
           state.setupBuffer = '';
-          $('setupSub').textContent = 'Choose a 4-digit PIN. It locks this app every time you leave it.';
+          $('setupSub').textContent = 'Choose a 4-digit PIN.';
           $('setupError').textContent = '';
           renderPinDots('setupPinDots', 0);
         }, 600);
@@ -714,7 +719,7 @@
       state.changePinFirst = state.changePinBuffer;
       state.changePinBuffer = '';
       state.changePinStage = 'confirm';
-      $('changePinSub').textContent = 'Enter it once more to confirm.';
+      $('changePinSub').textContent = 'Enter it again.';
       $('changePinError').textContent = '';
       renderPinDots('changePinDots', 0);
     } else {
@@ -826,7 +831,7 @@
   function renderFaceIdRow() {
     faceIdSupported(function (ok) {
       $('faceIdBtn').classList.toggle('hidden', !ok && !data.faceIdCredential);
-      $('faceIdMeta').textContent = data.faceIdCredential ? 'On' : 'Off';
+      $('faceIdBtn').setAttribute('aria-checked', data.faceIdCredential ? 'true' : 'false');
     });
   }
 
@@ -2172,48 +2177,34 @@
   function renderOverview() {
     $('backupMeta').textContent = backupAgeLabel();
     renderFaceIdRow();
-    var host = $('overviewList');
-    host.innerHTML = '';
-    var list = activeHabits();
-    list.forEach(function (habit) {
-      var row = el('button', 'overview-row');
-      row.type = 'button';
-      var name = el('div', 'overview-row-name');
-      if (habit.emoji) name.appendChild(makeIconEl(habit.emoji, 'habit-emoji'));
-      name.appendChild(el('span', 'habit-name-text', habit.name));
-      var parts = formatStreak(currentStreakMs(habit), true);
-      var num = el('div', 'overview-row-num', parts.value + ' ' + parts.unit + ' clean · ' + plural(habit.relapses.length, 'relapse'));
-      row.appendChild(name);
-      row.appendChild(num);
-      row.addEventListener('click', function () { goToScreen('detail', habit.id, 'push'); });
-      host.appendChild(row);
-    });
-    if (!list.length) host.appendChild(el('p', 'empty-note', 'Nothing active right now.'));
+    renderArchived();
+    $('activitiesCount').textContent = activeActivities().length;
+    $('aboutVersion').textContent = 'Version ' + APP_VERSION;
+  }
 
+  function renderArchived() {
     var archived = data.habits.filter(function (h) { return h.archived; });
-    var archHost = $('archivedList');
-    archHost.innerHTML = '';
-    $('archivedSection').classList.toggle('hidden', archived.length === 0);
+    $('archivedCount').textContent = archived.length;
+    $('archivedBtn').classList.toggle('hidden', !archived.length);
+    var host = $('archivedList');
+    host.innerHTML = '';
     archived.forEach(function (habit) {
-      var row = el('div', 'overview-row');
-      var archName = el('div', 'overview-row-name');
-      if (habit.emoji) archName.appendChild(makeIconEl(habit.emoji, 'habit-emoji'));
-      archName.appendChild(el('span', 'habit-name-text', habit.name));
-      row.appendChild(archName);
+      var row = el('div', 'archived-row');
+      if (habit.emoji) row.appendChild(makeIconEl(habit.emoji, 'habit-emoji'));
+      row.appendChild(el('span', 'habit-name-text', habit.name));
       var restoreBtn = el('button', 'btn btn-sm', 'Restore');
+      restoreBtn.setAttribute('aria-label', 'Restore ' + habit.name);
       restoreBtn.addEventListener('click', function () {
         habit.archived = false;
         resyncMilestonesHit(habit);
         saveData();
-        renderOverview();
-        showToast('Back on the ledger: ' + habit.name);
+        renderArchived();
+        if (archived.length === 1) closeSheet('archivedSheet');
+        showToast('Restored: ' + habit.name);
       });
       row.appendChild(restoreBtn);
-      archHost.appendChild(row);
+      host.appendChild(row);
     });
-
-    $('activitiesCount').textContent = plural(activeActivities().length, 'idea');
-    $('aboutVersion').textContent = 'v' + APP_VERSION + ' · ' + plural(data.habits.length, 'habit') + ' on this device';
   }
 
   // ---------- habit sheet (add/edit) ----------
@@ -3113,9 +3104,9 @@
 
   function backupAgeLabel() {
     var last = backupInfo().last;
-    if (!last) return 'Not backed up yet';
+    if (!last) return 'Never';
     var days = Math.floor((Date.now() - last) / 86400000);
-    return 'Last backup: ' + (days <= 0 ? 'today' : days === 1 ? 'yesterday' : days + ' days ago');
+    return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : days + ' days ago';
   }
 
   function maybeNudgeBackup() {
@@ -3235,7 +3226,7 @@
 
   var THEME_KEY = 'ledger.theme';
   var THEME_COLORS = { light: '#F7F4EC', dark: '#161513' };
-  var TAB_COLORS = { light: '#F1EDE1', dark: '#12110F' };   // --ground, behind Home, Settings and a habit
+  var TAB_COLORS = { light: '#F1EDE1', dark: '#12110F' };   // --ground, behind Home, Settings, a habit and the PIN screens
   var darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
   function themePref() {
@@ -3253,7 +3244,7 @@
     var pref = themePref();
     var dark = pref === 'dark' || (pref === 'auto' && !!darkQuery && darkQuery.matches);
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-    var onTab = state.screen === 'home' || state.screen === 'overview' || state.screen === 'detail';
+    var onTab = ['home', 'overview', 'detail', 'lock', 'setup'].indexOf(state.screen) !== -1;
     setThemeColor((onTab ? TAB_COLORS : THEME_COLORS)[dark ? 'dark' : 'light']);
   }
 
@@ -3271,12 +3262,6 @@
     else if (darkQuery.addListener) darkQuery.addListener(applyTheme);
   }
 
-  var THEME_HINTS = {
-    auto: 'Automatic · follows your iPhone.',
-    light: 'Light · this app stays light.',
-    dark: 'Dark · this app stays dark.'
-  };
-
   function paintThemeControl() {
     var pref = themePref();
     $('themePick').querySelectorAll('.theme-opt').forEach(function (opt) {
@@ -3284,7 +3269,6 @@
       opt.classList.toggle('is-active', on);
       opt.setAttribute('aria-checked', on ? 'true' : 'false');
     });
-    $('themeHint').textContent = THEME_HINTS[pref];
   }
 
   // ---------- live tick ----------
@@ -3345,6 +3329,8 @@
     wirePad('changePin');
 
     $('changePinBtn').addEventListener('click', openChangePinSheet);
+    $('archivedBtn').addEventListener('click', function () { openSheet('archivedSheet'); });
+    $('archivedDoneBtn').addEventListener('click', function () { closeSheet('archivedSheet'); });
     $('faceIdBtn').addEventListener('click', toggleFaceId);
     $('faceIdKey').addEventListener('click', tryFaceId);
     $('changePinCancel').addEventListener('click', function () { closeSheet('changePinSheet'); });

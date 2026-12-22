@@ -91,8 +91,8 @@ body::before {
   z-index: 40;
   pointer-events: none;
 }
-body:has(:is(#homeScreen, #overviewScreen, #detailScreen):not(.hidden)),
-body:has(:is(#homeScreen, #overviewScreen, #detailScreen):not(.hidden))::before { background: var(--ground); }
+body:has(:is(#homeScreen, #overviewScreen, #detailScreen, #lockScreen, #setupScreen):not(.hidden)),
+body:has(:is(#homeScreen, #overviewScreen, #detailScreen, #lockScreen, #setupScreen):not(.hidden))::before { background: var(--ground); }
 body:has(#triggerScreen:not(.hidden))::before { display: none; }
 
 button { font-family: var(--sans); -webkit-tap-highlight-color: transparent; cursor: pointer; color: inherit; }
@@ -238,15 +238,15 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
 .pin-shell {
   justify-content: center;
   align-items: center;
-  padding: 2rem 1.5rem 3rem;
+  padding: 1rem 1.5rem calc(env(safe-area-inset-bottom) + 1rem);
   text-align: center;
 }
 
-.pin-head { margin-bottom: 2rem; }
-.pin-head .wordmark { justify-content: center; font-size: 1.75rem; }
+.pin-head { margin-bottom: min(1.75rem, 3vh); }
+.pin-title { font-family: var(--serif); font-weight: 700; font-size: 2.05rem; letter-spacing: -0.02em; line-height: 1.15; }
 
 /* The tally from the app icon, drawn in ink each time the lock screen comes up. */
-.lock-mark { display: block; width: 46px; height: 46px; margin: 0 auto 1.1rem; }
+.lock-mark { display: block; width: 58px; height: 58px; margin: 0 auto 0.6rem; }
 .lock-mark path { fill: none; stroke: var(--ink); stroke-width: 3.6; stroke-linecap: square; stroke-dasharray: 44; stroke-dashoffset: 0; }
 .lock-mark.is-drawing path { animation: penStroke 210ms var(--ease-pen) backwards; }
 .lock-mark.is-drawing path:nth-child(1) { animation-delay: 120ms; }
@@ -256,22 +256,13 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
 .lock-mark.is-drawing path:nth-child(5) { animation: penStroke 300ms 1220ms cubic-bezier(0.5, 0, 0.2, 1) backwards; }
 @keyframes penStroke { 0% { stroke-dashoffset: 44; opacity: 0; } 2% { opacity: 1; } }
 
-.pin-sub {
-  color: var(--ink-2);
-  font-family: var(--serif);
-  font-style: italic;
-  font-size: 1rem;
-  line-height: 1.45;
-  margin: 0.8rem auto 0;
-  max-width: 21rem;
-  min-height: 1.45em;
-}
+.pin-sub { color: var(--ink-2); font-size: 1.05rem; line-height: 1.4; margin-top: 0.35rem; min-height: 1.4em; }
 
-.pin-dots { display: flex; gap: 1.2rem; margin-bottom: 0.9rem; }
+.pin-dots { display: flex; gap: 1.4rem; margin-bottom: 0.75rem; }
 
 .pin-dot {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   border: 1.5px solid var(--ink);
   background: transparent;
@@ -291,54 +282,47 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
 
 .pin-error {
   color: var(--terra);
-  font-size: 0.85rem;
-  min-height: 1.3rem;
-  margin-bottom: 1.1rem;
+  font-size: 0.95rem;
+  min-height: 1.4rem;
+  margin-bottom: min(1rem, 2vh);
   font-variant-numeric: tabular-nums;
 }
 
-/* A ruled keypad: hairlines between the keys, ink rules above and below. */
-.pin-pad {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1px;
-  width: 100%;
-  max-width: 300px;
-  background: var(--line);
-  border-top: 1.5px solid var(--ink);
-  border-bottom: 1.5px solid var(--ink);
-}
+/* Round keys, like the iPhone's own passcode screen. */
+.pin-pad { --key: min(78px, 11.4vh, 21vw); display: grid; grid-template-columns: repeat(3, var(--key)); gap: min(16px, 2vh) min(26px, 6vw); transition: opacity var(--t-med); }
+.sheet .pin-pad { --key: min(68px, 10vh, 19vw); }
+.pin-pad.is-waiting { opacity: 0.35; }
 
 .pin-key {
-  font-family: var(--serif);
-  font-size: 1.75rem;
-  font-weight: 500;
-  background: var(--paper);
-  border: none;
-  border-radius: 0;
-  height: 4.3rem;
-  min-height: 60px;
+  width: var(--key);
+  height: var(--key);
   padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: var(--card);
   color: var(--ink);
+  font-family: var(--serif);
+  font-size: calc(var(--key) * 0.44);
+  font-weight: 600;
+  line-height: 1;
   font-variant-numeric: tabular-nums lining-nums;
+  touch-action: manipulation;
 }
 .pin-key:active { background: var(--mustard); color: var(--on-mustard); }
+.pin-key-face, .pin-key-back, .pin-key.empty { background: none; }
+.pin-key-face:active, .pin-key-back:active { background: var(--track); color: var(--ink); }
 .pin-key.empty { pointer-events: none; }
 .pin-key.empty > * { visibility: hidden; }
-.pin-key-face { display: flex; align-items: center; justify-content: center; }
-.pin-key-face svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.pin-key-back { font-family: var(--sans); font-size: 0.66rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2); }
-.pin-key-face:active, .pin-key-back:active { background: var(--paper-2); color: var(--ink); }
+.pin-key svg { width: 30px; height: 30px; }
+/* Nothing typed yet, nothing to delete. */
+.pin-key-back { transition: opacity var(--t-fast); }
+.pin-dots:not(:has(.filled)) ~ .pin-pad .pin-key-back { opacity: 0; pointer-events: none; }
 
-.pin-forgot { margin-top: 1.75rem; color: var(--ink-3); }
-
-.pin-note {
-  margin-top: 1.75rem;
-  font-size: 0.8rem;
-  color: var(--ink-3);
-  line-height: 1.5;
-  max-width: 20rem;
-}
+.pin-forgot { margin-top: min(1.25rem, 2vh); min-height: 44px; padding: 0 1rem; font-size: 1rem; color: var(--ink-2); text-decoration: none; }
+.pin-note { margin-top: min(1.25rem, 2vh); font-size: 0.9rem; color: var(--ink-2); line-height: 1.4; max-width: 18rem; text-wrap: balance; }
 
 .pin-inline { display: flex; flex-direction: column; align-items: center; }
 .pin-inline .pin-dots { margin-top: 0.5rem; }
@@ -570,8 +554,6 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
 .section { padding: 1.25rem var(--pad) 1.4rem; border-bottom: 1px solid var(--line); }
 .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.9rem; }
 .section-head h2 { font-family: var(--serif); font-weight: 600; font-size: 1.08rem; letter-spacing: -0.012em; }
-.section-note { font-size: 0.75rem; color: var(--ink-3); text-align: right; }
-.section-foot { font-size: 0.8rem; color: var(--ink-3); line-height: 1.5; margin-top: 0.75rem; }
 
 /* Segmented control: the raised piece slides to the chosen one. */
 .segments { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); margin: 0.75rem 1rem; padding: 3px; border-radius: 21px; background: var(--track); }
@@ -600,8 +582,6 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
 .detail-bar .trigger-pill { flex: 1; width: auto; }
 .relapse-pill { min-height: 54px; padding: 0 1.4rem; border-radius: 27px; border: 1px solid var(--glass-edge); background: var(--card); color: var(--terra); font-size: 1.05rem; font-weight: 600; box-shadow: var(--float); pointer-events: auto; }
 
-.section-quiet { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.2rem 0.6rem; padding: 1.5rem var(--pad) 2.5rem; border-bottom: none; }
-.about-line { font-size: 0.78rem; color: var(--ink-3); }
 
 .empty-note { font-family: var(--serif); font-style: italic; font-size: 1rem; color: var(--ink-3); line-height: 1.5; }
 
@@ -758,56 +738,31 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
 
 /* ---------- Settings ---------- */
 
-.overview-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 0.75rem;
-  width: 100%;
-  text-align: left;
-  background: none;
-  border: none;
-  padding: 0.8rem 0;
-  border-bottom: 1px solid var(--line);
-}
-.overview-row:last-child { border-bottom: none; }
-.overview-row-name { font-family: var(--serif); font-weight: 600; font-size: 1.02rem; display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
-.overview-row-num { font-variant-numeric: tabular-nums; color: var(--ink-3); font-size: 0.8rem; white-space: nowrap; }
+.set-group { padding: 0 1rem; margin-top: 1.35rem; }
+.home-head + .set-group { margin-top: 0.6rem; }
+.set-group h2 { margin: 0 0 0.45rem 1rem; font-size: 0.95rem; font-weight: 600; color: var(--ink-2); }
+.set-group p { margin: 0.6rem 1rem 0; font-size: 0.85rem; line-height: 1.45; color: var(--ink-2); }
+.set-card { background: var(--card); border-radius: 26px; overflow: hidden; }
+.set-row { display: flex; align-items: center; gap: 0.85rem; width: 100%; min-height: 54px; padding: 0 1.1rem; border: none; background: none; font-size: 1.05rem; text-align: left; }
+.set-row:active { background: var(--track); }
+.set-row svg { width: 23px; height: 23px; flex: none; }
+.set-label { flex: 1; min-width: 0; min-height: 54px; display: flex; align-items: center; gap: 0.4rem; }
+.set-label > :first-child { margin-left: auto; }
+.set-row:not(.hidden) ~ .set-row .set-label { box-shadow: inset 0 1px var(--line); }
+.set-meta { color: var(--ink-2); font-size: 1rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.set-row .set-chev { width: 16px; height: 16px; color: var(--ink-3); margin-right: -0.2rem; }
+.switch { width: 52px; height: 32px; padding: 2px; border-radius: 16px; background: var(--line-2); transition: background var(--t-med); }
+.switch::before { content: ''; display: block; width: 28px; height: 28px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2); transition: transform var(--t-med) var(--ease-out); }
+[aria-checked="true"] .switch { background: var(--mustard); }
+[aria-checked="true"] .switch::before { transform: translateX(20px); }
 
-.settings-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 0.75rem;
-  width: 100%;
-  text-align: left;
-  background: none;
-  border: none;
-  border-bottom: 1px solid var(--line);
-  padding: 0.9rem 0;
-  font-size: 0.95rem;
-  font-weight: 500;
-  color: var(--ink);
-}
-.settings-row:last-of-type { border-bottom: none; }
-.settings-row:active { color: var(--ink-2); }
-.theme-pick { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0.35rem 0 0.2rem; border: 1.5px solid var(--ink); border-radius: var(--r-s); overflow: hidden; }
-.theme-opt {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.65rem 0.4rem;
-  border: none;
-  border-left: 1px solid var(--line-2);
-  background: none;
-  color: var(--ink-2);
-  cursor: pointer;
-  transition: background var(--t-fast), color var(--t-fast);
-}
-.theme-opt:first-child { border-left: none; }
-.theme-opt svg { width: 20px; height: 20px; }
-.theme-opt.is-active { background: var(--ink); color: var(--paper); }
-.settings-meta { font-size: 0.8rem; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.theme-pick { display: grid; grid-template-columns: repeat(3, 1fr); padding: 3px; border-radius: 23px; background: var(--track); }
+.theme-opt { height: 40px; padding: 0; border: none; border-radius: 20px; background: none; font-size: 0.95rem; font-weight: 600; color: var(--ink-2); }
+.theme-opt.is-active { background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); }
+
+.archived-row { display: flex; align-items: center; gap: 0.7rem; min-height: 62px; border-bottom: 1px solid var(--line); font-weight: 600; }
+.archived-row:last-child { border-bottom: none; }
+.archived-row .btn { margin-left: auto; flex: none; }
 
 /* ---------- Sheets ---------- */
 
@@ -1123,8 +1078,9 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
 :where([data-theme="dark"]) .milestone-backdrop { background: rgba(0, 0, 0, 0.7); }
 :where([data-theme="dark"]) .toast { background: var(--paper-3); color: var(--ink); border: 1px solid var(--line-2); }
 :where([data-theme="dark"]) .cal-cell.event { color: #161513; }
-:where([data-theme="dark"]) .segments { background: var(--card); }
-:where([data-theme="dark"]) .segments::before { background: var(--tab-on); }
+:where([data-theme="dark"]) :is(.segments, .theme-pick) { background: var(--card); }
+:where([data-theme="dark"]) .pin-key:where([data-digit]):not(:active) { background: var(--tab-on); }
+:where([data-theme="dark"]) .segments::before, :where([data-theme="dark"]) .theme-opt.is-active { background: var(--tab-on); }
 :where([data-theme="dark"]) .btn-danger { color: #161513; }
 :where([data-theme="dark"]) .ctx-backdrop { background: rgba(0, 0, 0, 0.6); }
 
@@ -1207,12 +1163,12 @@ body.returning .habit-card, body.returning .empty-state { animation: none; }
    Quick press in, a small settle on release. Quieter than a bounce:
    the ledger stays calm, but every tap is answered. */
 
-.btn, .nav-btn, .segment, .text-link, .cal-arrow, .cal-cell.is-editable, .pin-key, .icon-opt, .settings-row, .habit-card, .theme-opt, .trigger-pill, .pick-row, .relapse-pill, .round-btn, .float-btn, .ink-pill {
+.btn, .nav-btn, .segment, .text-link, .cal-arrow, .cal-cell.is-editable, .pin-key, .icon-opt, .habit-card, .theme-opt, .trigger-pill, .pick-row, .relapse-pill, .round-btn, .float-btn, .ink-pill {
   transition-property: transform, background, color, border-color, opacity, text-decoration-color;
   transition-duration: 380ms, 140ms, 140ms, 140ms, 140ms, 140ms;
   transition-timing-function: var(--ease-spring), ease, ease, ease, ease, ease;
 }
-.btn:active, .float-btn:active, .ink-pill:active, .settings-row:active, .theme-opt:active, .trigger-pill:active, .pick-row:active, .relapse-pill:active, .round-btn:active { transform: scale(0.965); transition-duration: 80ms; }
+.btn:active, .float-btn:active, .ink-pill:active, .theme-opt:active, .trigger-pill:active, .pick-row:active, .relapse-pill:active, .round-btn:active { transform: scale(0.965); transition-duration: 80ms; }
 .nav-btn:active, .segment:active, .text-link:active, .icon-opt:active, .cal-arrow:active { transform: scale(0.92); transition-duration: 80ms; }
 .pin-key:active { transition-duration: 60ms; }
 .cal-cell.is-editable:active { transform: scale(0.84); transition-duration: 80ms; }
@@ -1228,7 +1184,7 @@ body.returning .habit-card, body.returning .empty-state { animation: none; }
     transition-delay: 0ms !important;
   }
   .milestone-rule { width: 100%; }
-  .btn:active, .float-btn:active, .ink-pill:active, .settings-row:active, .theme-opt:active, .nav-btn:active, .segment:active, .text-link:active, .icon-opt:active, .cal-arrow:active, .cal-cell.is-editable:active, .habit-card:active, .trigger-pill:active, .pick-row:active, .relapse-pill:active, .round-btn:active { transform: none; }
+  .btn:active, .float-btn:active, .ink-pill:active, .theme-opt:active, .nav-btn:active, .segment:active, .text-link:active, .icon-opt:active, .cal-arrow:active, .cal-cell.is-editable:active, .habit-card:active, .trigger-pill:active, .pick-row:active, .relapse-pill:active, .round-btn:active { transform: none; }
 }
 
 /* ---------- Wide screens ---------- */
