@@ -1049,6 +1049,16 @@
     document.documentElement.style.fontSize = size + 'px';
   }
 
+  function deleteHabit(habit) {
+    openConfirm('Delete ' + habit.name + '?', 'This removes it and every entry in its history from this device. There is no undo. Archiving keeps the history if you would rather just hide it.', function () {
+      data.habits = data.habits.filter(function (h) { return h.id !== habit.id; });
+      saveData();
+      closeConfirm();
+      goToScreen('home');
+      showToast('Deleted.');
+    }, 'Delete');
+  }
+
   function archiveHabit(habit) {
     openConfirm('Archive this habit?', 'It leaves the ledger but keeps its full history. You can bring it back from Settings at any time.', function () {
       habit.archived = true;
@@ -1070,7 +1080,9 @@
     relapse: '<path d="M4 12a8 8 0 108-8"/><path d="M4 4v4h4"/>',
     card: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h5"/>',
     edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
-    archive: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 001 1h12a1 1 0 001-1V9"/><path d="M10 13h4"/>'
+    archive: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 001 1h12a1 1 0 001-1V9"/><path d="M10 13h4"/>',
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    trash: '<path d="M4.5 6.5h15M9 6.5V4h6v2.5M6.5 6.5L7.5 20h9l1-13.5"/>'
   };
 
   function attachHoldMenu(card, habit) {
@@ -1120,13 +1132,36 @@
       { label: 'Archive', icon: 'archive', run: function () { archiveHabit(habit); } }
     ];
     var rect = card.getBoundingClientRect();
-    var backdrop = el('div', 'ctx-backdrop');
     var preview = el('div', 'ctx-preview');
     var clone = card.cloneNode(true);
     clone.removeAttribute('style');
     preview.appendChild(clone);
-    backdrop.appendChild(preview);
+    showMenu(items, function (backdrop, menu) {
+      backdrop.insertBefore(preview, menu);
+      placeMenu(preview, menu, rect);
+      requestAnimationFrame(function () { preview.style.transform = ''; });
+    });
+  }
 
+  // The habit page's "more" button: a small menu hanging from it.
+  function openDetailMenu() {
+    var habit = findHabit(state.currentHabitId);
+    if (!habit) return;
+    var items = [{ label: 'Edit', icon: 'edit', run: function () { openHabitSheet(habit.id); } }];
+    if (!countsFromRelapse(habit)) items.push({ label: 'Correct the start', icon: 'clock', run: function () { openLastRelapseSheet(habit.id); } });
+    items.push({ label: 'Archive', icon: 'archive', run: function () { archiveHabit(habit); } });
+    items.push({ label: 'Delete', icon: 'trash', destructive: true, run: function () { deleteHabit(habit); } });
+    var rect = $('detailMoreBtn').getBoundingClientRect();
+    showMenu(items, function (backdrop, menu) {
+      backdrop.classList.add('is-light');
+      menu.classList.add('is-popover');
+      menu.style.top = (rect.bottom + 8) + 'px';
+      menu.style.right = (document.documentElement.clientWidth - rect.right) + 'px';
+    });
+  }
+
+  function showMenu(items, place) {
+    var backdrop = el('div', 'ctx-backdrop');
     var menu = el('div', 'ctx-menu');
     menu.setAttribute('role', 'menu');
     items.forEach(function (item) {
@@ -1138,17 +1173,14 @@
       b.addEventListener('click', function (e) {
         e.stopPropagation();
         close();
-        setTimeout(item.run, 120);
+        setTimeout(function () { if (state.unlocked) item.run(); }, 120);
       });
       menu.appendChild(b);
     });
     backdrop.appendChild(menu);
     document.body.appendChild(backdrop);
-    placeMenu(preview, menu, rect);
-    requestAnimationFrame(function () {
-      backdrop.classList.add('is-open');
-      preview.style.transform = '';
-    });
+    place(backdrop, menu);
+    requestAnimationFrame(function () { backdrop.classList.add('is-open'); });
 
     function close() {
       backdrop.classList.remove('is-open');
@@ -1277,12 +1309,13 @@
     fill.style.width = Math.round(p.ratio * 100) + '%';
     label.innerHTML = '';
     if (!p.next) {
-      label.textContent = 'Past every milestone';
+      label.appendChild(useSymbol('sym-flag'));
+      label.appendChild(el('span', '', 'All reached'));
       return;
     }
     var remaining = p.next.ms - currentStreakMs(habit);
-    label.appendChild(el('b', '', p.next.title.replace(' clean', '')));
-    label.appendChild(document.createTextNode(' in ' + formatDuration(remaining)));
+    label.appendChild(useSymbol('sym-flag'));
+    label.appendChild(el('span', '', p.next.title.replace(' clean', '') + ' in ' + formatDuration(remaining)));
   }
 
   // ---------- detail ----------
@@ -1316,9 +1349,6 @@
     };
     paintDetailFigures(habit);
 
-    $('detailSince').textContent = 'Since ' + formatDateTime(streakStart(habit));
-    $('setLastTimeBtn').classList.toggle('hidden', countsFromRelapse(habit));
-
     $('detailProgressFill').style.width = '0%';
     requestAnimationFrame(function () { paintProgress(habit, detailRefs.fill, detailRefs.nextLabel); });
 
@@ -1332,7 +1362,7 @@
 
   function showDetailTab(name) {
     state.detailTab = name;
-    document.querySelectorAll('#detailTabs .ledger-tab').forEach(function (t, i) {
+    document.querySelectorAll('#detailTabs .segment').forEach(function (t, i) {
       if (t.dataset.tab === name) $('detailTabs').style.setProperty('--tab-i', i);
       t.classList.toggle('is-active', t.dataset.tab === name);
       t.setAttribute('aria-selected', t.dataset.tab === name ? 'true' : 'false');
@@ -1352,32 +1382,24 @@
     }
   }
 
-  // The hero: days, hours and minutes clean, the rule under them inked across once a
-  // minute, and the tally of days below. `live` is the once-a-second repaint.
+  // The hero: the largest unit set as big as the page allows, the smaller ones beside
+  // it, and the tally of days below. `live` is the once-a-second repaint.
   function paintClock(habit, live) {
     var ms = currentStreakMs(habit);
     var d = Math.floor(ms / DAY), h = Math.floor((ms % DAY) / HOUR), m = Math.floor((ms % HOUR) / MINUTE);
-    setFigure($('detailStreakNum'), String(d), live);
-    setFigure($('heroHours'), pad2(h), live);
-    setFigure($('heroMinutes'), pad2(m), live);
-    $('detailStreakUnit').textContent = d === 1 ? 'day' : 'days';
-    $('heroHoursUnit').textContent = h === 1 ? 'hour' : 'hours';
-    $('heroMinutesUnit').textContent = m === 1 ? 'minute' : 'minutes';
+    var big = formatStreak(ms, true);
+    setFigure($('detailStreakNum'), String(big.value), live);
+    $('detailStreakUnit').textContent = big.unit;
+    setFigure($('heroHours'), String(h), live);
+    setFigure($('heroMinutes'), String(m), live);
+    $('heroHoursRow').classList.toggle('hidden', d < 1);
+    $('heroMinutesRow').classList.toggle('hidden', d < 1 && h < 1);
     var clock = $('heroClock');
-    clock.classList.toggle('is-long', d >= 1000);
+    clock.dataset.digits = Math.min(5, String(big.value).length);
     clock.setAttribute('aria-label', plural(d, 'day') + ', ' + plural(h, 'hour') + ', ' + plural(m, 'minute') + ' clean');
 
-    var pen = $('heroPen');
-    var p = (ms % MINUTE) / MINUTE;
-    if (!live || p < (pen._p || 0)) {
-      pen.classList.add('is-wrapping');
-      pen.style.setProperty('--p', p.toFixed(4));
-      void pen.offsetWidth;
-      pen.classList.remove('is-wrapping');
-    }
-    if (live) pen.style.setProperty('--p', Math.min(1, p + 1 / 60).toFixed(4));
-    pen._p = p;
-
+    // Like Home, the tally starts once there is a whole day to show.
+    $('heroTally').classList.toggle('hidden', d < 1);
     var svg = $('heroTally');
     var frac = (ms % DAY) / DAY;
     var key = habit.id + ':' + d;
@@ -1524,11 +1546,12 @@
 
   function renderPatterns(habit) {
     var body = $('patternsBody');
-    $('patternsNote').textContent = '';
     body.innerHTML = '';
     var nU = habit.urges.length, nR = habit.relapses.length;
     if (!nU && !nR) {
-      body.appendChild(el('p', 'empty-note', 'Nothing to compare yet.'));
+      var none = el('div', 'card');
+      none.appendChild(el('p', 'empty-note', 'Nothing to compare yet.'));
+      body.appendChild(none);
       return;
     }
     body.appendChild(buildReportFigures(habit));
@@ -1541,11 +1564,11 @@
   }
 
   function reportFigure(num, small, label, swatch) {
-    var fig = el('div', 'report-fig');
-    var n = el('div', 'report-num', String(num));
+    var fig = el('div', 'figure');
+    var n = el('div', 'figure-num', String(num));
     if (small) n.appendChild(el('small', '', small));
     fig.appendChild(n);
-    var l = el('div', 'report-label eyebrow');
+    var l = el('div', 'figure-label');
     if (swatch) l.appendChild(el('i', 'swatch' + (swatch === 'terra' ? ' swatch-terra' : '')));
     l.appendChild(document.createTextNode(label));
     fig.appendChild(l);
@@ -1555,11 +1578,11 @@
   // Urges, how many of them passed, and relapses; then every urge as one small
   // stroke, in order, so the run of ink is visible at a glance.
   function buildReportFigures(habit) {
-    var wrap = el('div', 'report-head');
+    var wrap = el('div', 'card');
     var outcomes = urgeOutcomes(habit);
     var passed = outcomes.filter(function (o) { return o === 'passed'; }).length;
     var settled = outcomes.filter(function (o) { return o !== 'open'; }).length;
-    var row = el('div', 'report-figures');
+    var row = el('div', 'figures');
     row.appendChild(reportFigure(outcomes.length, '', 'Urges', 'ink'));
     row.appendChild(reportFigure(settled ? passed : '–', settled ? 'of ' + settled : '', 'Passed'));
     row.appendChild(reportFigure(habit.relapses.length, '', 'Relapses', 'terra'));
@@ -1579,9 +1602,9 @@
   }
 
   function chartBlock(title, meta) {
-    var block = el('div', 'chart-block');
+    var block = el('div', 'card chart-block');
     var head = el('div', 'chart-title');
-    head.appendChild(el('span', 'eyebrow', title));
+    head.appendChild(el('h3', '', title));
     if (meta) head.appendChild(el('span', 'chart-meta', meta));
     block.appendChild(head);
     return block;
@@ -1816,24 +1839,40 @@
     var todayDate = new Date();
     todayDate.setHours(0, 0, 0, 0);
 
+    var ledgerDay = new Date(ledgerStart(habit));
+    ledgerDay.setHours(0, 0, 0, 0);
+    function isClean(n) {
+      var date = new Date(year, month, n);
+      return date >= ledgerDay && date <= todayDate && !relapseDays[year + '-' + month + '-' + n];
+    }
+
     for (var i = 0; i < firstDayOfWeek; i++) {
       grid.appendChild(el('div', 'cal-cell cal-blank'));
     }
     for (var day = 1; day <= daysInMonth; day++) {
       var cellDate = new Date(year, month, day);
-      var cell = el('div', 'cal-cell', String(day));
+      var past = cellDate <= todayDate;
+      var cell = el(past ? 'button' : 'div', 'cal-cell', String(day));
       cell.style.setProperty('--i', day);
       var key = year + '-' + month + '-' + day;
       if (cellDate.getTime() === todayDate.getTime()) cell.classList.add('today');
-      if (cellDate > todayDate) {
+      if (!past) {
         cell.classList.add('future');
       } else {
+        cell.type = 'button';
         cell.classList.add('is-editable');
         cell.dataset.key = key;
         cell.dataset.y = year;
         cell.dataset.m = month;
         cell.dataset.d = day;
         if (relapseDays[key]) cell.classList.add('event');
+        // Clean days run together as one band; a relapse breaks it.
+        else if (isClean(day)) {
+          cell.classList.add('clean');
+          if (day === 1 || cellDate.getDay() === 0 || !isClean(day - 1)) cell.classList.add('is-start');
+          if (day === daysInMonth || cellDate.getDay() === 6 || !isClean(day + 1)) cell.classList.add('is-end');
+        }
+        cell.setAttribute('aria-label', formatDateShort(cellDate.getTime()) + (relapseDays[key] ? ', relapse' : cell.classList.contains('clean') ? ', clean' : ''));
       }
       grid.appendChild(cell);
     }
@@ -1849,7 +1888,6 @@
   function renderHistory(habit) {
     var host = $('historyList');
     host.innerHTML = '';
-    $('historyNote').textContent = '';
     if (habit.relapses.length === 0) {
       host.appendChild(el('p', 'empty-note', 'No relapses on record. If one happens, log it here and the count simply restarts.'));
       return;
@@ -1916,7 +1954,7 @@
       if (m.custom) {
         var rm = el('button', 'ms-remove', 'Remove');
         rm.addEventListener('click', function () {
-          openConfirm('Remove this milestone?', 'Only the target goes. Your streak and history are untouched.', function () {
+          openConfirm('Remove this goal?', 'Only the goal goes. Your streak and history are untouched.', function () {
             habit.customMilestones = habit.customMilestones.filter(function (x) { return x.id !== m.custom.id; });
             resyncMilestonesHit(habit);
             saveData();
@@ -1946,7 +1984,7 @@
     var exists = habit.customMilestones.some(function (m) { return m.days === days; }) ||
       MILESTONES.some(function (m) { return m.ms === days * DAY; });
     if (exists) {
-      showToast('There is already a milestone at ' + plural(days, 'day') + '.');
+      showToast('There is already a goal at ' + plural(days, 'day') + '.');
       return;
     }
     habit.customMilestones.push({ id: uid(), days: days, label: labelInput.value.trim() });
@@ -1958,7 +1996,7 @@
     labelInput.blur();
     renderMilestoneList(habit);
     if (detailRefs) paintProgress(habit, detailRefs.fill, detailRefs.nextLabel);
-    showToast('Milestone set at ' + plural(days, 'day') + '.');
+    showToast('Goal set at ' + plural(days, 'day') + '.');
   }
 
   // ---------- streak card ----------
@@ -3162,6 +3200,7 @@
     action.classList.toggle('hidden', !opts.action);
     action.onclick = opts.onAction ? function () { hideToast(); opts.onAction(); } : null;
     toast.classList.toggle('above-tabs', state.screen === 'home' || state.screen === 'overview');
+    toast.classList.toggle('above-bar', state.screen === 'detail');
     toast.classList.toggle('above-action', state.screen === 'home' && !$('homeAction').classList.contains('hidden'));
     toast.classList.remove('hidden');
     void toast.offsetWidth;
@@ -3183,7 +3222,7 @@
 
   var THEME_KEY = 'ledger.theme';
   var THEME_COLORS = { light: '#F7F4EC', dark: '#161513' };
-  var TAB_COLORS = { light: '#F1EDE1', dark: '#12110F' };   // --ground, behind Home and Settings
+  var TAB_COLORS = { light: '#F1EDE1', dark: '#12110F' };   // --ground, behind Home, Settings and a habit
   var darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
   function themePref() {
@@ -3202,7 +3241,7 @@
     var dark = pref === 'dark' || (pref === 'auto' && !!darkQuery && darkQuery.matches);
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
     // The triggered screen is dark in either appearance.
-    var onTab = state.screen === 'home' || state.screen === 'overview';
+    var onTab = state.screen === 'home' || state.screen === 'overview' || state.screen === 'detail';
     setThemeColor((onTab ? TAB_COLORS : THEME_COLORS)[dark || state.screen === 'trigger' ? 'dark' : 'light']);
   }
 
@@ -3331,7 +3370,7 @@
 
     // detail
     $('detailBackBtn').addEventListener('click', function () { goToScreen(backTarget()); });
-    $('detailEditBtn').addEventListener('click', function () { openHabitSheet(state.currentHabitId); });
+    $('detailMoreBtn').addEventListener('click', openDetailMenu);
     $('logRelapseBtn').addEventListener('click', function () { openRelapseSheet(state.currentHabitId); });
     $('relapseNowBtn').addEventListener('click', function () {
       closeSheet('relapseSheet');
@@ -3340,7 +3379,7 @@
     $('relapseEarlierBtn').addEventListener('click', chooseRelapseEarlier);
     $('relapseSaveBtn').addEventListener('click', saveRelapseEarlier);
     $('relapseCancel').addEventListener('click', function () { closeSheet('relapseSheet'); });
-    document.querySelectorAll('#detailTabs .ledger-tab').forEach(function (t) {
+    document.querySelectorAll('#detailTabs .segment').forEach(function (t) {
       t.addEventListener('click', function () {
         if (state.detailTab !== t.dataset.tab) showDetailTab(t.dataset.tab);
       });
@@ -3374,7 +3413,6 @@
         });
       }
     });
-    $('setLastTimeBtn').addEventListener('click', function () { openLastRelapseSheet(state.currentHabitId); });
     $('saveStreakCardBtn').addEventListener('click', function () { openStreakCard(state.currentHabitId); });
     $('cardShareBtn').addEventListener('click', shareOrSaveCard);
     $('cardCloseBtn').addEventListener('click', function () { closeSheet('cardSheet'); });
@@ -3383,22 +3421,6 @@
     $('lastRelapseCancel').addEventListener('click', function () { closeSheet('lastRelapseSheet'); });
     $('lastRelapseSave').addEventListener('click', saveLastRelapseSheet);
     $('triggerBtn').addEventListener('click', function () { openTrigger($('triggerBtn')); });
-    $('archiveBtn').addEventListener('click', function () {
-      var habit = findHabit(state.currentHabitId);
-      if (habit) archiveHabit(habit);
-    });
-    $('deleteBtn').addEventListener('click', function () {
-      var habit = findHabit(state.currentHabitId);
-      if (!habit) return;
-      openConfirm('Delete ' + habit.name + '?', 'This removes it and every entry in its history from this device. There is no undo. Archiving keeps the history if you would rather just hide it.', function () {
-        data.habits = data.habits.filter(function (h) { return h.id !== state.currentHabitId; });
-        saveData();
-        closeConfirm();
-        goToScreen('home');
-        showToast('Deleted.');
-      }, 'Delete');
-    });
-
     // settings
     $('activitiesBtn').addEventListener('click', openActivities);
     $('backupBtn').addEventListener('click', openBackupSheet);

@@ -46,6 +46,8 @@
   <symbol id="sym-flag" viewBox="0 0 24 24"><path d="M6 21V4.5M6 5c4-2.5 7 2 12 0v8.5c-5 2-8-2.5-12 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="sym-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><g fill="currentColor"><circle cx="4.5" cy="6" r="1.4"/><circle cx="4.5" cy="12" r="1.4"/><circle cx="4.5" cy="18" r="1.4"/></g></symbol>
   <symbol id="sym-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="6.6"/><circle cx="12" cy="12" r="2.6"/><path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.4 5.4l1.8 1.8M16.8 16.8l1.8 1.8M5.4 18.6l1.8-1.8M16.8 7.2l1.8-1.8"/></g></symbol>
+  <symbol id="sym-share" viewBox="0 0 24 24"><path d="M12 15V3.5M7.8 7.4L12 3.3l4.2 4.1M8 10.5H6.5a1.5 1.5 0 00-1.5 1.5v7A1.5 1.5 0 006.5 20.5h11a1.5 1.5 0 001.5-1.5v-7a1.5 1.5 0 00-1.5-1.5H16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="sym-more" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></g></symbol>
   <symbol id="sym-delete" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
 </svg>
 
@@ -163,121 +165,92 @@
 
 <!-- ============ HABIT DETAIL SCREEN ============ -->
 <div id="detailScreen" class="screen hidden">
-  <div class="app-shell">
-    <header class="subhead">
-      <button class="nav-btn" id="detailBackBtn">Back</button>
-      <button class="nav-btn" id="detailEditBtn">Edit</button>
+  <div class="app-shell detail-shell">
+    <header class="detail-head">
+      <div class="glass-group"><button id="detailBackBtn" aria-label="Back"><svg aria-hidden="true"><use href="#sym-back"/></svg></button></div>
+      <div class="glass-group">
+        <button id="saveStreakCardBtn" aria-label="Streak card"><svg aria-hidden="true"><use href="#sym-share"/></svg></button>
+        <button id="detailMoreBtn" aria-label="More" aria-haspopup="menu"><svg aria-hidden="true"><use href="#sym-more"/></svg></button>
+      </div>
     </header>
 
     <section class="hero">
-      <div class="hero-name" id="detailName"></div>
+      <h1 class="hero-name" id="detailName"></h1>
       <div class="clock" id="heroClock" role="timer">
-        <span class="clock-num clock-days" id="detailStreakNum">0</span>
-        <span class="clock-num" id="heroHours">00</span>
-        <span class="clock-num" id="heroMinutes">00</span>
-        <span class="clock-unit clock-days" id="detailStreakUnit">days</span>
-        <span class="clock-unit" id="heroHoursUnit">hours</span>
-        <span class="clock-unit" id="heroMinutesUnit">minutes</span>
-        <i class="clock-pen" id="heroPen"></i>
+        <span class="clock-num clock-big" id="detailStreakNum">0</span>
+        <div class="clock-side">
+          <span class="clock-unit" id="detailStreakUnit">days</span>
+          <span id="heroHoursRow"><span class="clock-num" id="heroHours">0</span><small>h</small></span>
+          <span id="heroMinutesRow"><span class="clock-num" id="heroMinutes">0</span><small>min</small></span>
+        </div>
       </div>
       <svg class="tally" id="heroTally" aria-hidden="true"></svg>
-      <div class="hero-since">
-        <span id="detailSince"></span>
-        <button class="text-link" id="setLastTimeBtn">Correct this</button>
-      </div>
-      <div class="next-milestone" id="detailNext">
-        <div class="progress"><i id="detailProgressFill"></i></div>
-        <div class="next-label" id="detailNextLabel"></div>
+      <div class="habit-progress hero-progress">
+        <span class="bar"><i id="detailProgressFill"></i></span>
+        <span class="habit-goal" id="detailNextLabel"></span>
       </div>
     </section>
 
-    <section class="actions">
-      <button class="btn btn-primary btn-block btn-lg" id="triggerBtn">I&rsquo;m triggered</button>
-      <div class="actions-row">
-        <button class="btn btn-relapse" id="logRelapseBtn">Log a relapse</button>
-        <button class="btn btn-quiet" id="saveStreakCardBtn">Streak card</button>
-      </div>
+    <section class="card figures">
+      <div class="figure"><div class="figure-num" id="detailBest">0</div><div class="figure-label">Best</div></div>
+      <div class="figure"><div class="figure-num" id="detailAvg">&ndash;</div><div class="figure-label">Average</div></div>
+      <div class="figure"><div class="figure-num" id="detailRelapseCount">0</div><div class="figure-label">Relapses</div></div>
     </section>
 
-    <section class="ledger-stats">
-      <div class="stat">
-        <div class="stat-label">Best streak</div>
-        <div class="stat-num" id="detailBest">0</div>
-      </div>
-      <div class="stat">
-        <div class="stat-label">Average streak</div>
-        <div class="stat-num" id="detailAvg">&ndash;</div>
-      </div>
-      <div class="stat">
-        <div class="stat-label">Relapses logged</div>
-        <div class="stat-num" id="detailRelapseCount">0</div>
-      </div>
-      <div class="stat">
-        <div class="stat-label">Per month</div>
-        <div class="stat-num" id="detailPerMonth">0</div>
-      </div>
-      <div class="stat">
-        <div class="stat-label">Days on the ledger</div>
-        <div class="stat-num" id="detailTrackingDays">0</div>
-      </div>
-      <div class="stat">
-        <div class="stat-label">Days with a relapse</div>
-        <div class="stat-num" id="detailRelapseShare">0%</div>
-      </div>
-    </section>
-
-    <nav class="ledger-tabs" id="detailTabs" role="tablist">
-      <button class="ledger-tab" data-tab="calendar" role="tab">Calendar</button>
-      <button class="ledger-tab" data-tab="patterns" role="tab">Patterns</button>
-      <button class="ledger-tab" data-tab="milestones" role="tab">Milestones</button>
-      <button class="ledger-tab" data-tab="history" role="tab">History</button>
+    <nav class="segments" id="detailTabs" role="tablist">
+      <button class="segment" data-tab="calendar" role="tab">Calendar</button>
+      <button class="segment" data-tab="patterns" role="tab">Patterns</button>
+      <button class="segment" data-tab="milestones" role="tab">Goals</button>
+      <button class="segment" data-tab="history" role="tab">History</button>
     </nav>
 
-    <section class="section detail-pane" data-pane="calendar">
-      <div class="section-head cal-head">
-        <button class="cal-arrow" id="calPrevBtn" aria-label="Previous month"><svg><use href="#sym-back"/></svg></button>
-        <div class="cal-title">
-          <h2 id="calMonthLabel"></h2>
-          <span class="cal-count hidden" id="calMonthCount"></span>
+    <section class="detail-pane" data-pane="calendar">
+      <div class="card">
+        <div class="cal-head">
+          <button class="cal-arrow" id="calPrevBtn" aria-label="Previous month"><svg><use href="#sym-back"/></svg></button>
+          <div class="cal-title">
+            <h2 id="calMonthLabel"></h2>
+            <span class="cal-count hidden" id="calMonthCount"></span>
+          </div>
+          <button class="cal-arrow" id="calNextBtn" aria-label="Next month"><svg><use href="#sym-chev"/></svg></button>
         </div>
-        <button class="cal-arrow" id="calNextBtn" aria-label="Next month"><svg><use href="#sym-chev"/></svg></button>
+        <div class="cal-weekdays" aria-hidden="true">
+          <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
       </div>
-      <div class="cal-weekdays">
-        <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
-      </div>
-      <div class="cal-grid" id="calGrid"></div>
-      <div class="cal-legend"><i class="cal-swatch cal-swatch-event"></i> Relapse <i class="cal-swatch cal-swatch-today"></i> Today</div>
-      <p class="field-hint" id="calTip">Tap a day to log or remove a relapse.</p>
+      <p class="field-hint pane-tip" id="calTip">Tap a day to log or remove a relapse.</p>
     </section>
 
-    <section class="section detail-pane hidden" data-pane="patterns" id="patternsSection">
-      <div class="section-head">
-        <span class="section-note" id="patternsNote"></span>
-      </div>
-      <div id="patternsBody"></div>
-    </section>
-
-    <section class="section detail-pane hidden" data-pane="milestones">
-      <div id="milestoneListEl" class="milestone-list"></div>
-      <div class="inline-form" id="milestoneForm">
-        <input type="number" inputmode="numeric" id="newMilestoneDaysInput" placeholder="Days" min="1" max="36500" aria-label="Days">
-        <input type="text" id="newMilestoneLabelInput" placeholder="Name it (optional)" maxlength="40" aria-label="Milestone name">
-        <button class="btn btn-sm" id="addMilestoneBtn">Add</button>
+    <section class="detail-pane hidden" data-pane="patterns" id="patternsSection">
+      <div id="patternsBody" class="card-stack"></div>
+      <div class="card figures">
+        <div class="figure"><div class="figure-num" id="detailPerMonth">0</div><div class="figure-label">Per month</div></div>
+        <div class="figure"><div class="figure-num" id="detailRelapseShare">0%</div><div class="figure-label">Relapse days</div></div>
+        <div class="figure"><div class="figure-num" id="detailTrackingDays">0</div><div class="figure-label">Days tracked</div></div>
       </div>
     </section>
 
-    <section class="section detail-pane hidden" data-pane="history">
-      <div class="section-head">
-        <span class="section-note" id="historyNote"></span>
+    <section class="detail-pane hidden" data-pane="milestones">
+      <div class="card">
+        <div id="milestoneListEl" class="milestone-list"></div>
+        <div class="inline-form" id="milestoneForm">
+          <input type="number" inputmode="numeric" id="newMilestoneDaysInput" placeholder="Days" min="1" max="36500" aria-label="Days">
+          <input type="text" id="newMilestoneLabelInput" placeholder="Name (optional)" maxlength="40" aria-label="Goal name">
+          <button class="round-btn" id="addMilestoneBtn" aria-label="Add goal"><svg aria-hidden="true"><use href="#sym-plus"/></svg></button>
+        </div>
       </div>
-      <div id="historyList" class="history-list"></div>
     </section>
 
-    <section class="section section-quiet">
-      <button class="text-link" id="archiveBtn">Archive this habit</button>
-      <span class="dot-sep">&middot;</span>
-      <button class="text-link text-link-danger" id="deleteBtn">Delete it and its history</button>
+    <section class="detail-pane hidden" data-pane="history">
+      <div class="card"><div id="historyList" class="history-list"></div></div>
     </section>
+
+    <!-- Sticky, not fixed: it stays put while the page slides or is dragged. -->
+    <div class="detail-bar">
+      <button class="trigger-pill" id="triggerBtn"><svg aria-hidden="true"><use href="#sym-wave"/></svg>I&rsquo;m triggered</button>
+      <button class="relapse-pill" id="logRelapseBtn">Relapse</button>
+    </div>
   </div>
 </div>
 
