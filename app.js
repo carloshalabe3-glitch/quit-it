@@ -300,10 +300,6 @@
     return new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   }
 
-  function formatDateline(d) {
-    return d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
-  }
-
   function relativeAgo(ms) {
     var diff = Date.now() - ms;
     var days = Math.floor(diff / DAY);
@@ -950,7 +946,7 @@
     else if (name === 'detail') { renderDetail(state.currentHabitId, { enter: true }); showScreenEl('detailScreen', direction); }
     else if (name === 'overview') { renderOverview(); showScreenEl('overviewScreen', direction); }
     else if (name === 'trigger') { showScreenEl('triggerScreen'); }
-    else if (name === 'onboard') { $('onboardDate').textContent = formatDateline(new Date()); showScreenEl('onboardScreen'); }
+    else if (name === 'onboard') { showScreenEl('onboardScreen'); }
   }
 
   window.addEventListener('popstate', function () {
@@ -2282,7 +2278,6 @@
         return;
       }
       since = Math.min(since, Date.now());
-      var wasOnboarding = !data.onboarded;
       var newHabit = {
         id: uid(),
         name: name,
@@ -2302,7 +2297,7 @@
       saveData();
       closeSheet('habitSheet');
       goToScreen('home');
-      showToast(wasOnboarding ? 'On the ledger. The count is running.' : 'Added. The count is running.');
+      showToast('Added. The count is running.');
     }
   }
 
@@ -3244,7 +3239,7 @@
     var pref = themePref();
     var dark = pref === 'dark' || (pref === 'auto' && !!darkQuery && darkQuery.matches);
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-    var onTab = ['home', 'overview', 'detail', 'lock', 'setup'].indexOf(state.screen) !== -1;
+    var onTab = ['home', 'overview', 'detail', 'lock', 'setup', 'onboard'].indexOf(state.screen) !== -1;
     setThemeColor((onTab ? TAB_COLORS : THEME_COLORS)[dark ? 'dark' : 'light']);
   }
 

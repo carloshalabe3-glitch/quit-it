@@ -124,28 +124,16 @@
 <!-- ============ ONBOARDING (first run, after PIN) ============ -->
 <div id="onboardScreen" class="screen hidden">
   <div class="app-shell onboard">
-    <div class="onboard-top">
-      <div class="wordmark">Quit it</div>
-      <div class="dateline" id="onboardDate"></div>
+    <div class="onboard-head">
+      <svg class="lock-mark is-drawing" viewBox="0 0 48 48" aria-hidden="true"><path d="M12 10v28"/><path d="M20 10v28"/><path d="M28 10v28"/><path d="M36 10v28"/><path d="M7 33L41 15"/></svg>
+      <h1 class="onboard-title">Make the days count</h1>
     </div>
-    <h1 class="onboard-title">A private ledger for the things you&rsquo;re leaving behind.</h1>
-    <ol class="onboard-points">
-      <li>
-        <span class="onboard-num">1</span>
-        <div><b>Time counts continuously.</b> Your streak is measured from the moment you last slipped. Minutes first, then hours, then days.</div>
-      </li>
-      <li>
-        <span class="onboard-num">2</span>
-        <div><b>A relapse is an entry, not a verdict.</b> Log it and the count restarts from that moment. Your history and best streak stay on the page.</div>
-      </li>
-      <li>
-        <span class="onboard-num">3</span>
-        <div><b>It stays on this phone.</b> No account, no server, nothing sent anywhere. Back it up from Settings whenever you like.</div>
-      </li>
-    </ol>
-    <div class="onboard-actions">
-      <button class="btn btn-primary btn-block btn-lg" id="onboardAddBtn">Add the first thing you&rsquo;re quitting</button>
-    </div>
+    <ul class="onboard-points">
+      <li><svg aria-hidden="true"><use href="#sym-clock"/></svg><div><b>Every minute counts</b>Your streak starts when you stop.</div></li>
+      <li><svg aria-hidden="true"><use href="#sym-restart"/></svg><div><b>Slipped? Log it</b>Count restarts. History stays.</div></li>
+      <li><svg aria-hidden="true"><use href="#sym-lock"/></svg><div><b>Only on this iPhone</b>No account. Nothing gets sent.</div></li>
+    </ul>
+    <button class="ink-pill" id="onboardAddBtn">Add your first habit</button>
   </div>
 </div>
 

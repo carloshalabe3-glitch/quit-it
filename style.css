@@ -91,8 +91,8 @@ body::before {
   z-index: 40;
   pointer-events: none;
 }
-body:has(:is(#homeScreen, #overviewScreen, #detailScreen, #lockScreen, #setupScreen):not(.hidden)),
-body:has(:is(#homeScreen, #overviewScreen, #detailScreen, #lockScreen, #setupScreen):not(.hidden))::before { background: var(--ground); }
+body:has(:is(#homeScreen, #overviewScreen, #detailScreen, #lockScreen, #setupScreen, #onboardScreen):not(.hidden)),
+body:has(:is(#homeScreen, #overviewScreen, #detailScreen, #lockScreen, #setupScreen, #onboardScreen):not(.hidden))::before { background: var(--ground); }
 body:has(#triggerScreen:not(.hidden))::before { display: none; }
 
 button { font-family: var(--sans); -webkit-tap-highlight-color: transparent; cursor: pointer; color: inherit; }
@@ -137,19 +137,6 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
 
 /* ---------- Type primitives ---------- */
 
-.wordmark {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-family: var(--serif);
-  font-weight: 700;
-  font-size: min(1.6rem, 7.4vw);
-  letter-spacing: -0.028em;
-  line-height: 1;
-  white-space: nowrap;
-}
-.wordmark-mark { width: 0.95em; height: 0.95em; flex-shrink: 0; }
-.wordmark-mark path { fill: none; stroke: currentColor; stroke-width: 4.2; stroke-linecap: square; }
 
 .eyebrow {
   font-size: 0.66rem;
@@ -159,14 +146,6 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
   color: var(--ink-3);
 }
 
-.dateline {
-  font-size: 0.66rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
 
 .num { font-variant-numeric: tabular-nums; }
 
@@ -329,58 +308,18 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
 
 /* ---------- Onboarding ---------- */
 
-.onboard { padding: 1.5rem var(--pad) 2rem; }
-
-.onboard-top {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  padding-bottom: 0.9rem;
-  border-bottom: 2px solid var(--ink);
-}
-
-.onboard-title {
-  font-family: var(--serif);
-  font-weight: 500;
-  font-size: 1.95rem;
-  line-height: 1.12;
-  letter-spacing: -0.022em;
-  margin: 2.25rem 0 2rem;
-  max-width: 19ch;
-  text-wrap: balance;
-  animation: riseIn var(--t-slow) var(--ease-out) 80ms both;
-}
-
-.onboard-points { display: flex; flex-direction: column; }
-
-.onboard-points li {
-  display: flex;
-  gap: 1rem;
-  padding: 1.1rem 0;
-  border-top: 1px solid var(--line);
-  font-size: 0.95rem;
-  line-height: 1.55;
-  color: var(--ink-2);
-  animation: riseIn var(--t-slow) var(--ease-out) both;
-}
-.onboard-points li:nth-child(1) { animation-delay: 180ms; }
-.onboard-points li:nth-child(2) { animation-delay: 260ms; }
-.onboard-points li:nth-child(3) { animation-delay: 340ms; }
-.onboard-points li:last-child { border-bottom: 1px solid var(--line); }
-.onboard-points b { color: var(--ink); font-weight: 600; }
-
-.onboard-num {
-  font-family: var(--serif);
-  font-style: italic;
-  font-weight: 500;
-  font-size: 1.35rem;
-  color: var(--mustard-deep);
-  line-height: 1.15;
-  flex: 0 0 1.2rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.onboard-actions { margin-top: auto; padding-top: 2rem; animation: riseIn var(--t-slow) var(--ease-out) 460ms both; }
+.onboard { padding: 1rem 1rem max(16px, calc(env(safe-area-inset-bottom) + 4px)); }
+.onboard-head { margin: auto 0 min(2.75rem, 5vh); text-align: center; }
+.onboard-head .lock-mark { width: 84px; height: 84px; }
+.onboard-title { font-family: var(--serif); font-weight: 700; font-size: min(2.6rem, 10.5vw); line-height: 1.08; letter-spacing: -0.025em; text-wrap: balance; }
+.onboard-points { width: 100%; max-width: 21rem; margin: 0 auto auto; display: flex; flex-direction: column; gap: min(1.6rem, 3.2vh); }
+.onboard-points li { display: flex; align-items: center; gap: 1rem; font-size: 1rem; line-height: 1.35; color: var(--ink-2); animation: riseIn var(--t-slow) var(--ease-out) both; }
+.onboard-points li:nth-child(1) { animation-delay: 500ms; }
+.onboard-points li:nth-child(2) { animation-delay: 620ms; }
+.onboard-points li:nth-child(3) { animation-delay: 740ms; }
+.onboard-points svg { flex: none; box-sizing: border-box; width: 50px; height: 50px; padding: 12px; border-radius: 50%; background: var(--card); color: var(--ink); }
+.onboard-points b { display: block; font-size: 1.1rem; font-weight: 600; color: var(--ink); }
+.onboard .ink-pill { flex: none; width: 100%; margin-top: 1.5rem; }
 
 /* ---------- Home ---------- */
 
