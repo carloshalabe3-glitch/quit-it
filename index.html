@@ -47,6 +47,9 @@
   <symbol id="sym-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><g fill="currentColor"><circle cx="4.5" cy="6" r="1.4"/><circle cx="4.5" cy="12" r="1.4"/><circle cx="4.5" cy="18" r="1.4"/></g></symbol>
   <symbol id="sym-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="6.6"/><circle cx="12" cy="12" r="2.6"/><path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.4 5.4l1.8 1.8M16.8 16.8l1.8 1.8M5.4 18.6l1.8-1.8M16.8 7.2l1.8-1.8"/></g></symbol>
   <symbol id="sym-share" viewBox="0 0 24 24"><path d="M12 15V3.5M7.8 7.4L12 3.3l4.2 4.1M8 10.5H6.5a1.5 1.5 0 00-1.5 1.5v7A1.5 1.5 0 006.5 20.5h11a1.5 1.5 0 001.5-1.5v-7a1.5 1.5 0 00-1.5-1.5H16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="sym-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="sym-shuffle" viewBox="0 0 24 24"><path d="M3 7h3.5C11 7 12.5 17 17 17h3.5M3 17h3.5c1.7 0 3-1.4 4-3.2M13.5 9.5C14.4 8 15.5 7 17 7h3.5M18 4.5L20.7 7 18 9.5M18 14.5L20.7 17 18 19.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="sym-restart" viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8M4 4v4h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="sym-more" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></g></symbol>
   <symbol id="sym-delete" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
 </svg>
@@ -310,56 +313,35 @@
 </div>
 
 <!-- ============ TRIGGERED SCREEN ============ -->
-<div id="triggerScreen" class="screen screen-dark hidden">
+<div id="triggerScreen" class="screen hidden">
   <canvas class="ink-canvas" id="inkCanvas" aria-hidden="true"></canvas>
-  <div class="app-shell trigger-shell">
+  <div class="app-shell trigger-shell" id="triggerShell">
     <div class="trigger-top">
-      <span class="eyebrow eyebrow-light">This will pass</span>
-      <button class="nav-btn nav-btn-light" id="triggerCloseBtn">Close</button>
+      <div class="glass-group"><button id="triggerCloseBtn" aria-label="Close"><svg aria-hidden="true"><use href="#sym-close"/></svg></button></div>
+      <span class="trigger-timer" id="triggerTimer">0:00</span>
     </div>
 
-    <div class="trigger-body" id="triggerBody">
-      <div class="trigger-mode" id="triggerIdeaMode">
-        <div class="trigger-card" id="triggerCard">
-          <div class="trigger-card-text" id="triggerText">&nbsp;</div>
-        </div>
-        <div class="trigger-why hidden" id="triggerWhy">
-          <div class="trigger-why-text" id="triggerWhyText"></div>
-        </div>
-      </div>
-
-      <div class="trigger-mode hidden" id="triggerBreathMode">
-        <div class="breath-stage">
-          <button type="button" class="breath-ring" id="breathRing" aria-label="Hold to breathe">
-            <svg class="breath-dial" viewBox="0 0 200 200" aria-hidden="true">
-              <circle class="breath-track" cx="100" cy="100" r="98"/>
-              <circle class="breath-arc" id="breathArc" cx="100" cy="100" r="98" pathLength="1" transform="rotate(-90 100 100)"/>
-            </svg>
-          </button>
-          <div class="breath-phase" id="breathPhase">Hold the circle</div>
-          <svg class="breath-rounds" id="breathRounds" viewBox="0 0 48 48" aria-hidden="true">
-            <path class="is-ghost" d="M12 10v28"/><path class="is-ghost" d="M20 10v28"/><path class="is-ghost" d="M28 10v28"/><path class="is-ghost" d="M36 10v28"/>
-            <path class="breath-round" d="M12 10v28" pathLength="1"/><path class="breath-round" d="M20 10v28" pathLength="1"/><path class="breath-round" d="M28 10v28" pathLength="1"/><path class="breath-round" d="M36 10v28" pathLength="1"/>
-            <path class="breath-slash" d="M7 33L41 15" pathLength="1"/>
-          </svg>
-          <div class="sr-only" id="breathCount" aria-live="polite"></div>
-        </div>
-        <div class="breath-hint" id="breathTip">Keep your thumb on the circle. In as the ink spreads, out as it draws back.</div>
-      </div>
+    <div class="trigger-stage">
+      <button type="button" class="breath-ring" id="breathRing">
+        <svg class="breath-dial" viewBox="0 0 200 200" aria-hidden="true"><circle class="breath-arc" id="breathArc" cx="100" cy="100" r="80" pathLength="1" transform="rotate(-90 100 100)"/></svg>
+        <span class="breath-phase" id="breathPhase">Hold to breathe</span>
+        <svg class="breath-rounds" id="breathRounds" viewBox="0 0 48 48" aria-hidden="true">
+          <path class="is-ghost" d="M12 10v28"/><path class="is-ghost" d="M20 10v28"/><path class="is-ghost" d="M28 10v28"/><path class="is-ghost" d="M36 10v28"/>
+          <path class="breath-round" d="M12 10v28" pathLength="1"/><path class="breath-round" d="M20 10v28" pathLength="1"/><path class="breath-round" d="M28 10v28" pathLength="1"/><path class="breath-round" d="M36 10v28" pathLength="1"/>
+          <path class="breath-slash" d="M7 33L41 15" pathLength="1"/>
+        </svg>
+      </button>
+      <div class="sr-only" id="breathCount" aria-live="polite"></div>
     </div>
 
-    <div class="trigger-actions" id="triggerIdeaActions">
-      <div class="actions-row">
-        <button class="btn btn-outline-light" id="triggerRerollBtn">Another idea</button>
-        <button class="btn btn-outline-light" id="triggerBreatheBtn">Breathe</button>
-      </div>
-      <button class="btn btn-primary btn-block btn-lg" id="triggerOkayBtn">I&rsquo;m steady now</button>
+    <div class="trigger-words">
+      <h1 class="trigger-idea" id="triggerText">&nbsp;</h1>
+      <p class="trigger-why hidden" id="triggerWhy"></p>
     </div>
-    <div class="trigger-actions hidden" id="triggerBreathActions">
-      <button class="btn btn-outline-light btn-block" id="breathStopBtn">Stop</button>
-    </div>
-    <div class="trigger-foot">
-      <span id="triggerTimer">0:00</span>
+
+    <div class="trigger-actions">
+      <button class="float-btn" id="triggerRerollBtn" aria-label="Another idea"><svg aria-hidden="true"><use href="#sym-shuffle"/></svg></button>
+      <button class="ink-pill" id="triggerOkayBtn">I&rsquo;m steady</button>
     </div>
   </div>
 </div>
@@ -374,7 +356,7 @@
       <input type="text" id="habitNameInput" placeholder="e.g. porn, nicotine, doomscrolling" maxlength="40" autocomplete="off">
     </div>
     <div class="field">
-      <label>Mark <span class="opt">optional</span></label>
+      <label>Icon <span class="opt">optional</span></label>
       <div class="icon-grid" id="emojiGrid"></div>
     </div>
     <div class="field">
@@ -403,16 +385,10 @@
   <div class="sheet" role="dialog" aria-modal="true">
     <div class="sheet-handle"></div>
     <h2 id="relapseTitle">Log a relapse</h2>
-    <p class="sheet-text" id="relapseText">The count restarts from the moment it happened. Nothing else changes: your history and your best streak stay exactly as they are.</p>
-    <div class="choice-list" id="relapseChoices">
-      <button class="choice" id="relapseNowBtn">
-        <span class="choice-title">It just happened</span>
-        <span class="choice-sub">Restart the count from right now</span>
-      </button>
-      <button class="choice" id="relapseEarlierBtn">
-        <span class="choice-title">It was earlier</span>
-        <span class="choice-sub">Pick the date and time</span>
-      </button>
+    <p class="sheet-text" id="relapseText">The count restarts. Your history and best streak stay.</p>
+    <div class="pick-list" id="relapseChoices">
+      <button class="pick-row" id="relapseNowBtn"><svg aria-hidden="true"><use href="#sym-restart"/></svg>Just now</button>
+      <button class="pick-row" id="relapseEarlierBtn"><svg aria-hidden="true"><use href="#sym-clock"/></svg>Earlier</button>
     </div>
     <div class="field-pair hidden" id="relapseWhenFields">
       <input type="date" id="relapseDate" aria-label="Date">
@@ -489,11 +465,11 @@
   <div class="sheet" role="dialog" aria-modal="true">
     <div class="sheet-handle"></div>
     <h2>Things to do instead</h2>
-    <p class="sheet-text">One of these comes up at random when you tap "I'm triggered". Remove the ones that don't work for you. Add the ones that do.</p>
+    <p class="sheet-text">One comes up when you tap &ldquo;I&rsquo;m triggered&rdquo;. Keep the ones that work for you.</p>
     <div id="activityListEl" class="plain-list"></div>
     <div class="inline-form">
       <input type="text" id="newActivityInput" placeholder="Add your own" maxlength="80" aria-label="New activity">
-      <button class="btn btn-sm" id="addActivityBtn">Add</button>
+      <button class="round-btn" id="addActivityBtn" aria-label="Add"><svg aria-hidden="true"><use href="#sym-plus"/></svg></button>
     </div>
     <div class="sheet-actions">
       <button class="btn btn-primary btn-block" id="activitiesDoneBtn">Done</button>

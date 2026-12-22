@@ -2384,7 +2384,7 @@
     $('relapseTitle').textContent = day ? 'Log a relapse on ' + formatDateShort(day.getTime()) + '?' : 'Log a relapse';
     $('relapseText').textContent = day
       ? 'Add the time, as close as you remember.'
-      : 'The count restarts from the moment it happened. Nothing else changes: your history and your best streak stay exactly as they are.';
+      : 'The count restarts. Your history and best streak stay.';
     $('relapseChoices').classList.toggle('hidden', !!day);
     $('relapseWhenFields').classList.add('hidden');
     $('relapseSaveBtn').classList.add('hidden');
@@ -2492,13 +2492,46 @@
     state.confirmCallback = null;
   }
 
+  // Drag a sheet down by its handle or title to dismiss it, as on iOS.
+  function wireSheetDrag(backdrop, dismiss) {
+    var sheet = backdrop.querySelector('.sheet');
+    var startY = 0, dy = 0, lastY = 0, lastT = 0, speed = 0, dragging = false;
+    [sheet.querySelector('.sheet-handle'), sheet.querySelector('h2')].forEach(function (grip) {
+      grip.classList.add('sheet-grip');
+      grip.addEventListener('touchstart', function (e) {
+        dragging = true; dy = 0; speed = 0;
+        startY = lastY = e.touches[0].clientY; lastT = e.timeStamp;
+        sheet.style.transition = 'none';
+      }, { passive: true });
+      grip.addEventListener('touchmove', function (e) {
+        if (!dragging) return;
+        e.preventDefault();
+        var y = e.touches[0].clientY;
+        if (e.timeStamp > lastT) speed = (y - lastY) / (e.timeStamp - lastT);
+        lastY = y; lastT = e.timeStamp;
+        dy = Math.max(0, y - startY);
+        sheet.style.transform = 'translateY(' + dy + 'px)';
+      }, { passive: false });
+      ['touchend', 'touchcancel'].forEach(function (t) {
+        grip.addEventListener(t, function () {
+          if (!dragging) return;
+          dragging = false;
+          void sheet.offsetWidth;
+          sheet.style.transition = sheet.style.transform = '';
+          if (t === 'touchend' && (dy > 110 || (speed > 0.5 && dy > 24))) dismiss();
+        });
+      });
+    });
+  }
+
   function wireSheetBackdrops() {
     document.querySelectorAll('[data-sheet]').forEach(function (backdrop) {
-      backdrop.addEventListener('click', function (e) {
-        if (e.target !== backdrop) return;
+      var dismiss = function () {
         if (backdrop.id === 'confirmSheet') closeConfirm();
         else closeSheet(backdrop.id);
-      });
+      };
+      backdrop.addEventListener('click', function (e) { if (e.target === backdrop) dismiss(); });
+      wireSheetDrag(backdrop, dismiss);
     });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && openSheets.length) {
@@ -2596,23 +2629,21 @@
     lastTriggerText = null;
     var text = pickActivity();
     lastTriggerText = text;
-    $('triggerText').textContent = text;
+    setTriggerIdea(text);
     var habit = findHabit(state.currentHabitId);
     logUrge(habit);
     var why = habit && habit.why ? habit.why : '';
     $('triggerWhy').classList.toggle('hidden', !why);
-    $('triggerWhyText').textContent = why ? '“' + why + '”' : '';
-    showTriggerMode('idea');
+    $('triggerWhy').textContent = why ? '“' + why + '”' : '';
     triggerOpenedAt = Date.now();
     triggerOpening = true;
-    // The page goes dark from the button outward, like ink let into water.
+    // The page opens from the button outward, like ink let into water.
     inkWipe(true, originEl, function () {
       triggerOpening = false;
       if (!state.unlocked || state.screen !== state.triggerFrom) return;
       clearInterval(triggerTimerHandle);
       paintTriggerTimer();
       triggerTimerHandle = setInterval(paintTriggerTimer, 1000);
-      setThemeColor(THEME_COLORS.dark);
       goToScreen('trigger');
       inkStart();
     });
@@ -2639,27 +2670,23 @@
     });
   }
 
+  function setTriggerIdea(text) {
+    $('triggerText').textContent = text;
+    $('triggerText').classList.toggle('is-long', text.length > 44);
+  }
+
   function rerollTrigger() {
-    var card = $('triggerCard');
     var text = pickActivity();
     lastTriggerText = text;
-    card.classList.add('is-swapping');
+    $('triggerText').classList.add('is-swapping');
     setTimeout(function () {
-      $('triggerText').textContent = text;
-      card.classList.remove('is-swapping');
+      setTriggerIdea(text);
+      $('triggerText').classList.remove('is-swapping');
     }, 230);
   }
 
-  function showTriggerMode(mode) {
-    var breathing = mode === 'breathe';
-    $('triggerIdeaMode').classList.toggle('hidden', breathing);
-    $('triggerBreathMode').classList.toggle('hidden', !breathing);
-    $('triggerIdeaActions').classList.toggle('hidden', breathing);
-    $('triggerBreathActions').classList.toggle('hidden', !breathing);
-  }
-
   // --- the page turning to ink and back ---
-  // A flat dark circle that opens from (or closes into) one spot, covering the
+  // A flat paper circle that opens from (or closes into) one spot, covering the
   // change of screen underneath it. With Reduce Motion the screens simply swap.
 
   var inkWipeState = null;
@@ -2711,18 +2738,18 @@
   }
 
   // --- the ink ---
-  // Flat mustard ink on the dark page, drawn behind the words: a few nested washes
-  // with uneven, slowly shifting edges around a solid heart. It rests at the edge of
-  // the page while you read. When you breathe it moves under your thumb, spreads
-  // across the page as you breathe in, and draws back as you breathe out.
+  // Mustard ink on the page behind the words: a solid heart you hold, and two washes
+  // around it with uneven, slowly shifting edges. It swells as you breathe in and
+  // draws back as you breathe out.
 
   var INK_RGB = '232, 185, 35';
-  var INK_WASHES = [
-    { r0: 0.37, r1: 1.34, a: 0.045, wob: 0.07, pow: 0.72, seed: 0.0 },
-    { r0: 0.30, r1: 1.00, a: 0.055, wob: 0.085, pow: 0.92, seed: 1.0 },
-    { r0: 0.23, r1: 0.70, a: 0.075, wob: 0.10, pow: 1.2, seed: 2.0 },
-    { r0: 0.16, r1: 0.44, a: 0.10, wob: 0.11, pow: 1.55, seed: 3.0 }
+  // r0, r1: radius empty and full, in halves of the button's width. a: opacity.
+  var INK_LAYERS = [
+    { r0: 0.94, r1: 2.85, a: 0.20, wob: 0.045, seed: 1.0 },
+    { r0: 0.93, r1: 2.15, a: 0.34, wob: 0.05, seed: 2.0 },
+    { r0: 0.89, r1: 1.42, a: 1, wob: 0.035, seed: 5.0 }
   ];
+  var INK_REST = 0.42;   // how full it sits when nobody is holding it
   // [lobes around the edge, strength, drift]
   var INK_HARMONICS = [[1, 0.5, 0.11], [2, 1.0, -0.17], [3, 0.8, 0.23], [4, 0.55, -0.29], [5, 0.45, 0.19], [7, 0.3, -0.37], [9, 0.2, 0.31], [13, 0.1, -0.43]];
   var INK_POINTS = 72;
@@ -2785,8 +2812,8 @@
     var dt = ink.last ? Math.min(64, now - ink.last) : 16;
     ink.last = now;
     var still = reduceMotion();
-    var breathing = !!breath;
-    var goal = breathing ? 1 : 0;
+    var holding = !!breath && breath.holding;
+    var goal = holding ? 1 : 0;
     if (still) {
       ink.blend = goal;
       ink.appear = 1;
@@ -2794,9 +2821,8 @@
       ink.blend += (goal - ink.blend) * Math.min(1, dt / 280);
       if (Math.abs(goal - ink.blend) < 0.0005) ink.blend = goal;
       ink.appear = Math.min(1, ink.appear + dt / 1600);
-      // The edges only move while the ink is alive: resting, or held under your thumb.
-      if (!breathing) { ink.rest += dt / 1000; ink.t += dt / 2000; }
-      else if (breath.holding) ink.t += dt / 1000;
+      ink.rest += dt / 1000;
+      ink.t += dt / (holding ? 1000 : 2000);
     }
     inkPaint(still);
     ink.raf = requestAnimationFrame(inkFrame);
@@ -2804,36 +2830,25 @@
 
   function inkPaint(still) {
     var c = ink.ctx, w = ink.w, h = ink.h;
-    var U = Math.min(w, h, 520);
-    var e = breathEase(ink.blend);
-    var restX = w + U * 0.05, restY = h * 0.2;
-    var cx = restX, cy = restY;
     var ring = $('breathRing').getBoundingClientRect();
-    if (ring.width) {
-      cx = restX + (ring.left + ring.width / 2 - restX) * e;
-      cy = restY + (ring.top + ring.height / 2 - restY) * e;
-    }
-    var restLevel = 0.1 + 0.04 * Math.sin(ink.rest * 0.63);   // one slow swell about every ten seconds
-    var level = restLevel + (breathLevel() - restLevel) * e;
+    if (!ring.width) return;
+    var R = ring.width / 2, cx = ring.left + R, cy = ring.top + R;
+    var restLevel = INK_REST + 0.03 * Math.sin(ink.rest * 0.63);   // one slow swell about every ten seconds
+    var level = restLevel + (breathLevel() - restLevel) * breathEase(ink.blend);
     var grow = still ? 1 : 1 - Math.pow(1 - ink.appear, 3);    // bleeds in when the screen opens
     var sig = [Math.round(cx), Math.round(cy), level.toFixed(4), ink.t.toFixed(3), grow.toFixed(3), w, h].join(',');
     if (sig === ink.sig) return;
     ink.sig = sig;
 
     c.clearRect(0, 0, w, h);
-    // With Reduce Motion nothing travels: the stain keeps its size and only deepens and fades.
-    var spread = still ? 0.42 : level;
-    var strength = still ? 0.4 + 0.6 * level : 1;
-    for (var i = 0; i < INK_WASHES.length; i++) {
-      var l = INK_WASHES[i];
-      var p = Math.pow(spread, l.pow);
-      c.fillStyle = 'rgba(' + INK_RGB + ', ' + (l.a * strength).toFixed(3) + ')';
-      inkBlob(c, cx, cy, U * (l.r0 + (l.r1 - l.r0) * p) * grow, l.wob * (0.7 + 0.6 * p), ink.t, l.seed);
+    // With Reduce Motion nothing travels: the ink keeps its size and the washes only deepen and fade.
+    var spread = still ? INK_REST : level;
+    INK_LAYERS.forEach(function (l) {
+      var a = l.a === 1 ? 1 : l.a * (still ? 0.4 + 1.2 * level : 1);
+      c.fillStyle = 'rgba(' + INK_RGB + ', ' + a.toFixed(3) + ')';
+      inkBlob(c, cx, cy, R * (l.r0 + (l.r1 - l.r0) * spread) * (l.a === 1 ? 0.6 + 0.4 * grow : grow), l.wob, ink.t, l.seed);
       c.fill();
-    }
-    c.fillStyle = 'rgb(' + INK_RGB + ')';
-    inkBlob(c, cx, cy, U * (0.07 + 0.05 * spread) * grow, 0.06, ink.t * 1.4, 5.0);
-    c.fill();
+    });
   }
 
   window.addEventListener('resize', inkResize);
@@ -2854,22 +2869,19 @@
   function startBreathing() {
     stopBreathing();
     breath = { elapsed: 0, holding: false, last: 0, raf: 0, done: false };
-    showTriggerMode('breathe');
-    showTip($('breathTip'), 'breath');
-    paintBreath();
+    $('breathRing').classList.add('is-started');
   }
 
   function stopBreathing() {
-    if (!breath) return;
-    cancelAnimationFrame(breath.raf);
+    if (breath) cancelAnimationFrame(breath.raf);
     breath = null;
-    $('breathRing').classList.remove('is-holding', 'is-done');
+    $('breathRing').classList.remove('is-holding', 'is-started');
+    $('triggerShell').classList.remove('is-breathing');
     $('breathRounds').classList.remove('is-done');
     $('breathPhase').classList.remove('is-changing');
-    $('breathPhase').textContent = 'Hold the circle';
+    $('breathPhase').textContent = 'Hold to breathe';
+    $('breathArc').style.strokeDasharray = '0 2';
     $('breathCount').textContent = '';
-    $('breathStopBtn').textContent = 'Stop';
-    showTriggerMode('idea');
   }
 
   function breathEase(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
@@ -2910,12 +2922,11 @@
       breath.done = true;
       breath.holding = false;
       ring.classList.remove('is-holding');
-      ring.classList.add('is-done');
+      $('triggerShell').classList.remove('is-breathing');
       $('breathArc').style.strokeDasharray = '0 2';
       paintBreathRounds(true);
       setBreathPhase('Done');
       $('breathCount').textContent = 'Four rounds done.';
-      $('breathStopBtn').textContent = 'Back';
       return;
     }
     var idx = Math.floor(breath.elapsed / BREATH_PHASE_MS);
@@ -2925,7 +2936,7 @@
     $('breathArc').style.strokeDasharray = within.toFixed(4) + ' 2';
     paintBreathRounds(false);
     if (!breath.holding) {
-      setBreathPhase('Hold the circle');
+      setBreathPhase('Hold to go on');
       return;
     }
     setBreathPhase(phase.label);
@@ -2945,11 +2956,12 @@
   function wireBreathRing() {
     var ring = $('breathRing');
     ring.addEventListener('pointerdown', function (e) {
-      if (!breath || breath.done) return;
+      if (!breath || breath.done) startBreathing();
       try { ring.setPointerCapture(e.pointerId); } catch (err) {}
       breath.holding = true;
       breath.last = performance.now();
       ring.classList.add('is-holding');
+      $('triggerShell').classList.add('is-breathing');
       paintBreath();
       breath.raf = requestAnimationFrame(breathTick);
     });
@@ -2958,6 +2970,7 @@
       breath.holding = false;
       cancelAnimationFrame(breath.raf);
       ring.classList.remove('is-holding');
+      $('triggerShell').classList.remove('is-breathing');
       paintBreath();
     }
     ring.addEventListener('pointerup', release);
@@ -3240,9 +3253,8 @@
     var pref = themePref();
     var dark = pref === 'dark' || (pref === 'auto' && !!darkQuery && darkQuery.matches);
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-    // The triggered screen is dark in either appearance.
     var onTab = state.screen === 'home' || state.screen === 'overview' || state.screen === 'detail';
-    setThemeColor((onTab ? TAB_COLORS : THEME_COLORS)[dark || state.screen === 'trigger' ? 'dark' : 'light']);
+    setThemeColor((onTab ? TAB_COLORS : THEME_COLORS)[dark ? 'dark' : 'light']);
   }
 
   function setThemePref(pref) {
@@ -3443,8 +3455,6 @@
 
     // trigger
     $('triggerRerollBtn').addEventListener('click', rerollTrigger);
-    $('triggerBreatheBtn').addEventListener('click', startBreathing);
-    $('breathStopBtn').addEventListener('click', stopBreathing);
     wireBreathRing();
     $('triggerOkayBtn').addEventListener('click', closeTrigger);
     $('triggerCloseBtn').addEventListener('click', closeTrigger);

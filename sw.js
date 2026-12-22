@@ -1,4 +1,4 @@
-var CACHE_NAME = 'quit-it-v35';
+var CACHE_NAME = 'quit-it-v36';
 var ASSETS = [
   './',
   './index.html',
