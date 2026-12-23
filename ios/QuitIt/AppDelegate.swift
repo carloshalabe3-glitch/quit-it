@@ -24,5 +24,6 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     // Habits never show in the app switcher.
     func sceneWillResignActive(_ scene: UIScene) { web.setCovered(true) }
-    func sceneDidBecomeActive(_ scene: UIScene) { web.setCovered(false) }
+    func sceneDidEnterBackground(_ scene: UIScene) { web.wasInBackground = true }
+    func sceneDidBecomeActive(_ scene: UIScene) { web.uncover() }
 }

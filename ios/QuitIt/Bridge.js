@@ -39,6 +39,7 @@
     faceId: !!boot.faceId,
     checkFaceId: function () { return send('faceId').catch(function () { return false; }); },
     share: function (image, filename) { return send('share', { image: image, filename: filename }).catch(function () { return false; }); },
+    feedback: function (to) { return send('feedback', { to: to }).catch(function () { return false; }); },
     haptic: function (kind) { send('haptic', { kind: kind }); }
   };
 })();

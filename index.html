@@ -50,6 +50,7 @@
   <symbol id="sym-restart" viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8M4 4v4h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="sym-face" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6.5A2.5 2.5 0 016.5 4H8M16 4h1.5A2.5 2.5 0 0120 6.5V8M20 16v1.5a2.5 2.5 0 01-2.5 2.5H16M8 20H6.5A2.5 2.5 0 014 17.5V16M9 9.5v1.3M15 9.5v1.3M12.2 9.5V13h-1M9 15.6c1.7 1.3 4.3 1.3 6 0"/></g></symbol>
   <symbol id="sym-keys" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="6" cy="5" r="1.8"/><circle cx="12" cy="5" r="1.8"/><circle cx="18" cy="5" r="1.8"/><circle cx="6" cy="11" r="1.8"/><circle cx="12" cy="11" r="1.8"/><circle cx="18" cy="11" r="1.8"/><circle cx="12" cy="17" r="1.8"/></g></symbol>
+  <symbol id="sym-mail" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2.2"/><path d="M3.8 7.3l8.2 6 8.2-6"/></g></symbol>
   <symbol id="sym-bulb" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17.5h6M10 20.5h4M9 17.5c0-2.5-3-3.8-3-7.5a6 6 0 0112 0c0 3.7-3 5-3 7.5"/></g></symbol>
   <symbol id="sym-save" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10.5M8 11l4 3.8 4-3.8M4.5 16v2A2.5 2.5 0 007 20.5h10a2.5 2.5 0 002.5-2.5v-2"/></g></symbol>
   <symbol id="sym-box" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="4.5" rx="1.3"/><path d="M5 9v9a2 2 0 002 2h10a2 2 0 002-2V9M10 13h4"/></g></symbol>
@@ -265,7 +266,7 @@
         <button class="set-row" id="changePinBtn"><svg aria-hidden="true"><use href="#sym-keys"/></svg><span class="set-label">Change PIN<svg class="set-chev" aria-hidden="true"><use href="#sym-chev"/></svg></span></button>
         <button class="set-row" id="settingsLockBtn"><svg aria-hidden="true"><use href="#sym-lock"/></svg><span class="set-label">Lock now</span></button>
       </div>
-      <p>It locks by itself when you leave.</p>
+      <p id="lockNote">It locks by itself when you leave.</p>
     </section>
 
     <section class="set-group hidden" id="widgetGroup">
@@ -297,9 +298,17 @@
       <div class="set-card">
         <button class="set-row" id="backupBtn"><svg aria-hidden="true"><use href="#sym-save"/></svg><span class="set-label">Backup<span class="set-meta" id="backupMeta"></span><svg class="set-chev" aria-hidden="true"><use href="#sym-chev"/></svg></span></button>
         <button class="set-row" id="archivedBtn"><svg aria-hidden="true"><use href="#sym-box"/></svg><span class="set-label">Archived<span class="set-meta" id="archivedCount"></span><svg class="set-chev" aria-hidden="true"><use href="#sym-chev"/></svg></span></button>
+      </div>
+      <p>Everything stays on this iPhone, so keep a backup.</p>
+    </section>
+
+    <section class="set-group">
+      <h2>About</h2>
+      <div class="set-card">
+        <button class="set-row" id="feedbackBtn"><svg aria-hidden="true"><use href="#sym-mail"/></svg><span class="set-label">Send feedback<svg class="set-chev" aria-hidden="true"><use href="#sym-chev"/></svg></span></button>
         <a class="set-row" href="https://carloshalabe3-glitch.github.io/quit-it/privacy.html" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#sym-lock"/></svg><span class="set-label">Privacy policy<svg class="set-chev" aria-hidden="true"><use href="#sym-chev"/></svg></span></a>
       </div>
-      <p>Everything stays on this iPhone, so keep a backup.<br>Ex Habit tracks habits. It isn&rsquo;t medical care.</p>
+      <p>Ex Habit tracks habits. It isn&rsquo;t medical care.</p>
       <p id="aboutVersion"></p>
     </section>
   </div>

@@ -1,4 +1,5 @@
 import LocalAuthentication
+import MessageUI
 import UIKit
 import WebKit
 import WidgetKit
@@ -8,6 +9,7 @@ final class WebViewController: UIViewController {
     private var webView: WKWebView!
     private let cover = UIView()
     private var checkingFace = false
+    var wasInBackground = false
     private var dark = false { didSet { setNeedsStatusBarAppearanceUpdate() } }
 
     override var preferredStatusBarStyle: UIStatusBarStyle { dark ? .lightContent : .darkContent }
@@ -51,6 +53,22 @@ final class WebViewController: UIViewController {
         window.addSubview(cover)   // on the window, so it also hides an open share sheet
     }
 
+    /// After a trip to the background the page first decides whether to lock, so the cover
+    /// never lifts on a habit that should be behind the lock screen.
+    func uncover() {
+        guard wasInBackground, cover.superview != nil else { wasInBackground = false; setCovered(false); return }
+        wasInBackground = false
+        var lifted = false
+        let lift = { [weak self] in
+            guard !lifted else { return }
+            lifted = true
+            if UIApplication.shared.applicationState == .active { self?.setCovered(false) }
+        }
+        webView.callAsyncJavaScript("return window.quitItReturned ? await quitItReturned() : true",
+                                    arguments: [:], in: nil, in: .page) { _ in lift() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: lift)   // if the page is still starting
+    }
+
     private func load() {
         let copy = saved.read()
         if !copy.isEmpty { updateWidgets(copy) }
@@ -76,11 +94,42 @@ final class WebViewController: UIViewController {
     }
 
     private func checkFace() async -> Bool {
+        // Asked while the app is still coming back: wait until its lock screen is in view.
+        var waited = 0
+        while UIApplication.shared.applicationState != .active || cover.superview != nil {
+            guard waited < 60 else { return false }
+            waited += 1
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        if waited > 0 { try? await Task.sleep(for: .milliseconds(400)) }
         let context = LAContext()
         context.localizedFallbackTitle = ""   // the app's own PIN is the fallback
         checkingFace = true
         defer { checkingFace = false }
         return (try? await context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: "Unlock Ex Habit")) ?? false
+    }
+
+    /// Apple's mail sheet, or another mail app. False when this iPhone can't send mail.
+    private func feedback(to address: String) async -> Bool {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let version = "\(info["CFBundleShortVersionString"] ?? "?") (\(info["CFBundleVersion"] ?? "?"))"
+        let subject = "Ex Habit feedback"
+        let body = "\n\n\nEx Habit \(version)\niPhone, iOS \(UIDevice.current.systemVersion)"
+        if MFMailComposeViewController.canSendMail(), presentedViewController == nil {
+            let mail = MFMailComposeViewController()
+            mail.mailComposeDelegate = self
+            mail.setToRecipients([address])
+            mail.setSubject(subject)
+            mail.setMessageBody(body, isHTML: false)
+            present(mail, animated: true)
+            return true
+        }
+        var parts = URLComponents()
+        parts.scheme = "mailto"
+        parts.path = address
+        parts.queryItems = [URLQueryItem(name: "subject", value: subject), URLQueryItem(name: "body", value: body)]
+        guard let url = parts.url else { return false }
+        return await UIApplication.shared.open(url)
     }
 
     private func share(image dataURL: String, filename: String) async -> Bool {
@@ -115,6 +164,8 @@ extension WebViewController: WKScriptMessageHandlerWithReply {
             else { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
         case "faceId":
             return (await checkFace(), nil)
+        case "feedback":
+            return (await feedback(to: body["to"] as? String ?? ""), nil)
         case "share":
             guard let image = body["image"] as? String, let filename = body["filename"] as? String else { return (false, nil) }
             return (await share(image: image, filename: filename), nil)
@@ -122,6 +173,12 @@ extension WebViewController: WKScriptMessageHandlerWithReply {
             return (nil, "Unknown message")
         }
         return (true, nil)
+    }
+}
+
+extension WebViewController: MFMailComposeViewControllerDelegate {
+    func mailComposeController(_ controller: MFMailComposeViewController, didFinishWith result: MFMailComposeResult, error: Error?) {
+        controller.dismiss(animated: true)
     }
 }
 

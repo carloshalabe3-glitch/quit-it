@@ -521,7 +521,7 @@
       refreshLockout();
       drawLockMark();
       paintFaceIdKey();
-      tryFaceId();
+      askFaceIdSoon();
     }
   }
 
@@ -788,10 +788,36 @@
     refreshLockout();
   }
 
+  // The iPhone app stays open for a short trip elsewhere: its own cover hides it in the
+  // app switcher. The website has no cover, so it locks as soon as it's left.
+  var AWAY_LIMIT_MS = 5 * 60 * 1000;
+  var awaySince = 0;
+
+  function lockIfAwayTooLong() {
+    if (!awaySince) return;
+    var away = Date.now() - awaySince;
+    awaySince = 0;
+    if (away < 0 || away >= AWAY_LIMIT_MS) relock();
+  }
+
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) relock();
-    else if (state.screen === 'lock') { drawLockMark(); tryFaceId(); }
+    if (document.hidden) {
+      if (!NATIVE) { relock(); return; }
+      if (!awaySince) awaySince = Date.now();
+      if (state.screen === 'trigger') stopBreathing();
+      return;
+    }
+    lockIfAwayTooLong();
+    if (state.screen === 'lock') { drawLockMark(); askFaceIdSoon(); }
   });
+
+  // The iPhone app calls this before it lifts its cover, so a locked app never shows a habit first.
+  if (NATIVE) window.quitItReturned = function () {
+    lockIfAwayTooLong();
+    return new Promise(function (done) {
+      requestAnimationFrame(function () { requestAnimationFrame(function () { done(true); }); });
+    });
+  };
 
   // ---------- Face ID ----------
   // An optional passkey on this phone, used only as a key to the lock screen: iOS
@@ -894,6 +920,7 @@
 
   function renderWidgetNames() {
     $('widgetGroup').classList.toggle('hidden', !NATIVE);
+    if (NATIVE) $('lockNote').textContent = 'It locks when you close it, or after 5 minutes away.';
     $('widgetNamesBtn').setAttribute('aria-checked', localStorage.getItem(WIDGET_NAMES_KEY) === '1' ? 'true' : 'false');
   }
 
@@ -936,6 +963,18 @@
     }
     clearInterval(lockoutTimer);
     unlockApp();
+  }
+
+  // Let the lock screen be seen for a moment before Face ID opens on its own.
+  var faceIdSoon = null;
+  function askFaceIdSoon() {
+    clearTimeout(faceIdSoon);
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        clearTimeout(faceIdSoon);
+        faceIdSoon = setTimeout(function () { if (!state.lockBuffer) tryFaceId(); }, 600);
+      });
+    });
   }
 
   function tryFaceId() {
@@ -3183,6 +3222,24 @@
     showToast(info.last ? 'A month since your last backup.' : 'Your history only lives on this phone.', { action: 'Back up', onAction: openBackupSheet, duration: 6000 });
   }
 
+  // ---------- send feedback ----------
+  // An email with only the version and the kind of phone in it. Never a habit.
+
+  var FEEDBACK_TO = 'acecompass.app@gmail.com';
+
+  function sendFeedback() {
+    if (!NATIVE) {
+      location.href = 'mailto:' + FEEDBACK_TO + '?subject=' + encodeURIComponent('Ex Habit feedback') + '&body=' + encodeURIComponent('\n\n\nEx Habit website ' + APP_VERSION);
+      return;
+    }
+    NATIVE.feedback(FEEDBACK_TO).then(function (opened) {
+      if (opened) return;
+      showToast('Write to ' + FEEDBACK_TO, { action: 'Copy', duration: 8000, onAction: function () {
+        navigator.clipboard.writeText(FEEDBACK_TO).then(function () { showToast('Address copied.'); }, function () {});
+      } });
+    });
+  }
+
   // ---------- backup & restore ----------
 
   function openBackupSheet(restoreOnly) {
@@ -3507,6 +3564,7 @@
     // settings
     $('activitiesBtn').addEventListener('click', openActivities);
     $('backupBtn').addEventListener('click', openBackupSheet);
+    $('feedbackBtn').addEventListener('click', sendFeedback);
     $('backupCloseBtn').addEventListener('click', function () { closeSheet('backupSheet'); });
     $('backupCopyBtn').addEventListener('click', copyBackupText);
     // Copying the text by hand counts as a backup too.
