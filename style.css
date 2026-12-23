@@ -51,6 +51,8 @@
   --tab-b: max(12px, calc(env(safe-area-inset-bottom) - 12px));
 
   --pad: 1.25rem;
+  /* Never 0: see .top-edge. */
+  --top: max(12px, env(safe-area-inset-top));
   color-scheme: light;
 }
 
@@ -65,7 +67,6 @@ html, body {
   font-family: var(--sans);
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
-  overscroll-behavior-y: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
@@ -75,25 +76,28 @@ body {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding-top: env(safe-area-inset-top);
+  padding-top: var(--top);
 }
 
-/* In dark appearance iOS draws the clock and battery over the page; keep that
-   strip solid so scrolled content never shows through behind them. */
-body::before {
-  content: '';
+/* A solid strip along the very top. It keeps scrolled content from showing behind the
+   clock, and it stops iOS blurring the top of the page: Home Screen web apps get that blur
+   unless a real, opaque, full-width fixed element over 10px tall sits at the top. */
+.top-edge {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  height: env(safe-area-inset-top);
-  background: var(--paper);
+  height: var(--top);
+  background-color: var(--paper);
   z-index: 40;
   pointer-events: none;
 }
 body:has(:is(#homeScreen, #overviewScreen, #detailScreen, #lockScreen, #setupScreen, #onboardScreen):not(.hidden)),
-body:has(:is(#homeScreen, #overviewScreen, #detailScreen, #lockScreen, #setupScreen, #onboardScreen):not(.hidden))::before { background: var(--ground); }
-body:has(#triggerScreen:not(.hidden))::before { display: none; }
+body:has(:is(#homeScreen, #overviewScreen, #detailScreen, #lockScreen, #setupScreen, #onboardScreen):not(.hidden)) .top-edge { background-color: var(--ground); }
+
+/* Pages bounce like any iPhone app, except the ones that should hold still. */
+html:has(:is(#lockScreen, #setupScreen, #triggerScreen):not(.hidden)),
+html:has(.sheet-backdrop:not(.hidden)) { overscroll-behavior-y: none; }
 
 button { font-family: var(--sans); -webkit-tap-highlight-color: transparent; cursor: pointer; color: inherit; }
 input, textarea, select { font-family: var(--sans); }
@@ -290,9 +294,9 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
   font-variant-numeric: tabular-nums lining-nums;
   touch-action: manipulation;
 }
-.pin-key:active { background: var(--mustard); color: var(--on-mustard); }
+.pin-key:active, .pin-key.is-down { background: var(--mustard); color: var(--on-mustard); }
 .pin-key-face, .pin-key-back, .pin-key.empty { background: none; }
-.pin-key-face:active, .pin-key-back:active { background: var(--track); color: var(--ink); }
+.pin-key-face:active, .pin-key-back:active, .pin-key-back.is-down { background: var(--track); color: var(--ink); }
 .pin-key.empty { pointer-events: none; }
 .pin-key.empty > * { visibility: hidden; }
 .pin-key svg { width: 30px; height: 30px; }
@@ -436,7 +440,7 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
 
 /* Back, share and more float over the page and stay in reach while it scrolls. */
 .detail-shell { flex: 1; padding-bottom: 0; }
-.detail-head { position: sticky; z-index: 4; top: env(safe-area-inset-top); display: flex; justify-content: space-between; padding: 0.35rem 1rem 0.5rem; pointer-events: none; }
+.detail-head { position: sticky; z-index: 4; top: var(--top); display: flex; justify-content: space-between; padding: 0.35rem 1rem 0.5rem; pointer-events: none; }
 .detail-head .glass-group { pointer-events: auto; }
 
 .card { background: var(--card); border-radius: 26px; padding: 1.1rem 1.2rem; }
@@ -840,7 +844,7 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
 /* The page opening from the button outward, and closing back into it. */
 .ink-wipe { position: fixed; inset: 0; z-index: 80; background: var(--paper); pointer-events: none; }
 
-.trigger-shell { --ring: min(220px, 56vw, 27vh); position: relative; z-index: 1; min-height: calc(100dvh - env(safe-area-inset-top)); padding: 0 1rem max(16px, calc(env(safe-area-inset-bottom) + 4px)); }
+.trigger-shell { --ring: min(220px, 56vw, 27vh); position: relative; z-index: 1; min-height: calc(100dvh - var(--top)); padding: 0 1rem max(16px, calc(env(safe-area-inset-bottom) + 4px)); }
 .trigger-top { display: flex; align-items: center; justify-content: space-between; padding: 0.35rem 0.25rem 0 0; }
 .trigger-timer { font-family: var(--serif); font-weight: 600; font-size: 1.75rem; font-variant-numeric: tabular-nums lining-nums; }
 
@@ -1018,7 +1022,7 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
 :where([data-theme="dark"]) .toast { background: var(--paper-3); color: var(--ink); border: 1px solid var(--line-2); }
 :where([data-theme="dark"]) .cal-cell.event { color: #161513; }
 :where([data-theme="dark"]) :is(.segments, .theme-pick) { background: var(--card); }
-:where([data-theme="dark"]) .pin-key:where([data-digit]):not(:active) { background: var(--tab-on); }
+:where([data-theme="dark"]) .pin-key:where([data-digit]):not(:active, .is-down) { background: var(--tab-on); }
 :where([data-theme="dark"]) .segments::before, :where([data-theme="dark"]) .theme-opt.is-active { background: var(--tab-on); }
 :where([data-theme="dark"]) .btn-danger { color: #161513; }
 :where([data-theme="dark"]) .ctx-backdrop { background: rgba(0, 0, 0, 0.6); }
@@ -1035,7 +1039,7 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
-  padding-top: env(safe-area-inset-top);
+  padding-top: var(--top);
   background: var(--ground);
   animation: none !important;
   will-change: transform;

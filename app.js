@@ -7,6 +7,9 @@
   var PIN_SALT = 'ledger-app-salt-v1';
   var APP_VERSION = '3.0';
 
+  // Set only inside the iPhone app (ios/QuitIt/Bridge.js); null on the web.
+  var NATIVE = window.QuitItNative || null;
+
   var PIN_MAX_FAILS = 5;
   var PIN_COOLDOWN_MS = 30000;
 
@@ -539,6 +542,7 @@
   }
 
   function shakeDots(containerId) {
+    if (NATIVE) NATIVE.haptic('error');
     var node = $(containerId);
     node.classList.remove('shake');
     void node.offsetWidth;
@@ -816,6 +820,7 @@
   }
 
   function faceIdSupported(cb) {
+    if (NATIVE) { cb(NATIVE.faceId); return; }
     if (!window.PublicKeyCredential || !PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) { cb(false); return; }
     PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(cb, function () { cb(false); });
   }
@@ -831,7 +836,22 @@
     });
   }
 
+  function faceIdTurnedOn(credential) {
+    data.faceIdCredential = credential;
+    saveData();
+    renderFaceIdRow();
+    paintFaceIdKey();
+    showToast('Face ID is on.');
+  }
+
   function enableFaceId() {
+    if (NATIVE) {
+      NATIVE.checkFaceId().then(function (ok) {
+        if (ok) faceIdTurnedOn('native');
+        else showToast('Face ID wasn’t turned on.');
+      });
+      return;
+    }
     navigator.credentials.create({
       publicKey: {
         challenge: randomBytes(32),
@@ -843,14 +863,24 @@
         attestation: 'none'
       }
     }).then(function (cred) {
-      data.faceIdCredential = bytesToB64(cred.rawId);
-      saveData();
-      renderFaceIdRow();
-      paintFaceIdKey();
-      showToast('Face ID is on.');
+      faceIdTurnedOn(bytesToB64(cred.rawId));
     }, function (err) {
       showToast(err && err.name === 'NotAllowedError' ? 'Face ID wasn’t turned on.' : 'Face ID isn’t available here.');
     });
+  }
+
+  // iPhone app only: widgets sit outside the PIN, so they carry no names unless asked to.
+  var WIDGET_NAMES_KEY = 'ledger.widgetNames';
+
+  function renderWidgetNames() {
+    $('widgetGroup').classList.toggle('hidden', !NATIVE);
+    $('widgetNamesBtn').setAttribute('aria-checked', localStorage.getItem(WIDGET_NAMES_KEY) === '1' ? 'true' : 'false');
+  }
+
+  function toggleWidgetNames() {
+    if (localStorage.getItem(WIDGET_NAMES_KEY) === '1') localStorage.removeItem(WIDGET_NAMES_KEY);
+    else localStorage.setItem(WIDGET_NAMES_KEY, '1');
+    renderWidgetNames();
   }
 
   function toggleFaceId() {
@@ -874,9 +904,30 @@
     }
   }
 
+  function unlockWithFaceId() {
+    if (state.unlocked || state.screen !== 'lock') return;
+    state.lockBuffer = '';
+    renderPinDots('pinDots', 0);
+    $('lockError').textContent = '';
+    if (data.pinFails || data.pinLockedUntil) {
+      data.pinFails = 0;
+      data.pinLockedUntil = 0;
+      saveData();
+    }
+    clearInterval(lockoutTimer);
+    unlockApp();
+  }
+
   function tryFaceId() {
     if (!data.faceIdCredential || faceIdBusy || state.unlocked || state.screen !== 'lock' || document.hidden) return;
     faceIdBusy = true;
+    if (NATIVE) {
+      NATIVE.checkFaceId().then(function (ok) {
+        faceIdBusy = false;
+        if (ok) unlockWithFaceId();
+      });
+      return;
+    }
     var challenge = randomBytes(32);
     navigator.credentials.get({
       publicKey: {
@@ -887,17 +938,7 @@
       }
     }).then(function (assertion) {
       faceIdBusy = false;
-      if (state.unlocked || state.screen !== 'lock' || !faceIdAnswerOk(assertion, challenge)) return;
-      state.lockBuffer = '';
-      renderPinDots('pinDots', 0);
-      $('lockError').textContent = '';
-      if (data.pinFails || data.pinLockedUntil) {
-        data.pinFails = 0;
-        data.pinLockedUntil = 0;
-        saveData();
-      }
-      clearInterval(lockoutTimer);
-      unlockApp();
+      if (faceIdAnswerOk(assertion, challenge)) unlockWithFaceId();
     }, function () {
       faceIdBusy = false;
     });
@@ -2141,11 +2182,11 @@
         link.href = cardUrl || '#';
         link.download = habit.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '-streak.png';
         var file = blob ? new File([blob], link.download, { type: 'image/png' }) : null;
-        var canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
+        var canShare = !!NATIVE || !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
         $('cardShareBtn').disabled = false;
         $('cardShareBtn').textContent = canShare ? 'Share' : 'Save image';
         $('cardShareBtn').dataset.mode = canShare ? 'share' : 'save';
-        $('cardDownloadLink').classList.toggle('hidden', !canShare);
+        $('cardDownloadLink').classList.toggle('hidden', !canShare || !!NATIVE);   // the iPhone share sheet has its own Save Image
         $('cardHint').textContent = canShare
           ? 'Only what you see here goes in the image. Nothing else.'
           : 'Only what you see here goes in the image.' + (useTip('card-save') ? ' On iPhone, you can also press and hold it to save.' : '');
@@ -2158,6 +2199,10 @@
     var habit = findHabit(cardHabitId);
     if (!habit || !cardBlob) return;
     var link = $('cardDownloadLink');
+    if (NATIVE) {
+      NATIVE.share($('cardPreview').querySelector('img').src, link.download).then(function (done) { if (done) closeSheet('cardSheet'); });
+      return;
+    }
     if ($('cardShareBtn').dataset.mode === 'share') {
       var file = new File([cardBlob], link.download, { type: 'image/png' });
       navigator.share({ files: [file], title: habit.name + ' streak' }).then(function () {
@@ -2173,9 +2218,10 @@
   function renderOverview() {
     $('backupMeta').textContent = backupAgeLabel();
     renderFaceIdRow();
+    renderWidgetNames();
     renderArchived();
     $('activitiesCount').textContent = activeActivities().length;
-    $('aboutVersion').textContent = 'Version ' + APP_VERSION;
+    $('aboutVersion').textContent = 'Version ' + (NATIVE ? NATIVE.version : APP_VERSION);
   }
 
   function renderArchived() {
@@ -3300,13 +3346,29 @@
 
   // ---------- wiring ----------
 
+  // Keys answer the moment they're touched, like the iPhone's own passcode screen: waiting
+  // for the click loses digits when you type fast. preventDefault stops the click that would
+  // follow; a mouse or VoiceOver still sends one.
+  function wireKey(btn, press) {
+    function up() { btn.classList.remove('is-down'); }
+    btn.addEventListener('touchstart', function (e) {
+      e.preventDefault();
+      btn.classList.add('is-down');
+      if (NATIVE) NATIVE.haptic('key');
+      press();
+    }, { passive: false });
+    btn.addEventListener('touchend', up);
+    btn.addEventListener('touchcancel', up);
+    btn.addEventListener('click', press);
+  }
+
   function wirePad(kind) {
     var pad = document.querySelector('.pin-pad[data-pad="' + kind + '"]');
 
     pad.querySelectorAll('.pin-key[data-digit]').forEach(function (btn) {
-      btn.addEventListener('click', function () { handlePinDigit(kind, btn.getAttribute('data-digit')); });
+      wireKey(btn, function () { handlePinDigit(kind, btn.getAttribute('data-digit')); });
     });
-    pad.querySelector('.pin-key[data-action="back"]').addEventListener('click', function () { handlePinBack(kind); });
+    wireKey(pad.querySelector('.pin-key[data-action="back"]'), function () { handlePinBack(kind); });
   }
 
   function wire() {
@@ -3327,6 +3389,7 @@
     $('archivedBtn').addEventListener('click', function () { openSheet('archivedSheet'); });
     $('archivedDoneBtn').addEventListener('click', function () { closeSheet('archivedSheet'); });
     $('faceIdBtn').addEventListener('click', toggleFaceId);
+    $('widgetNamesBtn').addEventListener('click', toggleWidgetNames);
     $('faceIdKey').addEventListener('click', tryFaceId);
     $('changePinCancel').addEventListener('click', function () { closeSheet('changePinSheet'); });
     $('settingsLockBtn').addEventListener('click', relock);
@@ -3337,6 +3400,7 @@
         "There is no way to recover a PIN. Resetting wipes every habit, streak, and entry on this device so you can start over. If you have a backup, you can restore it afterwards.",
         function () {
           localStorage.removeItem(STORAGE_KEY);
+          localStorage.removeItem(WIDGET_NAMES_KEY);
           data = freshData();
           closeConfirm();
           initLockFlow();

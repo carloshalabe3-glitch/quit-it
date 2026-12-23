@@ -1,0 +1,135 @@
+import LocalAuthentication
+import UIKit
+import WebKit
+import WidgetKit
+
+final class WebViewController: UIViewController {
+    private let saved = SavedCopy()
+    private var webView: WKWebView!
+    private let cover = UIView()
+    private var checkingFace = false
+    private var dark = false { didSet { setNeedsStatusBarAppearanceUpdate() } }
+
+    override var preferredStatusBarStyle: UIStatusBarStyle { dark ? .lightContent : .darkContent }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        let ground = UIColor(named: "Ground")
+        view.backgroundColor = ground
+        dark = traitCollection.userInterfaceStyle == .dark
+
+        let config = WKWebViewConfiguration()
+        config.setURLSchemeHandler(BundleScheme(), forURLScheme: "quitit")
+        config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "quitit")
+        webView = WKWebView(frame: view.bounds, configuration: config)
+        webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        webView.isOpaque = false
+        webView.backgroundColor = ground
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
+        webView.scrollView.showsVerticalScrollIndicator = false
+        webView.allowsLinkPreview = false
+        webView.navigationDelegate = self
+        if #available(iOS 26.0, *) {
+            webView.scrollView.topEdgeEffect.isHidden = true
+            webView.scrollView.bottomEdgeEffect.isHidden = true
+        }
+        #if DEBUG
+        webView.isInspectable = true
+        #endif
+        view.addSubview(webView)
+
+        load()
+    }
+
+    /// The face check itself makes the app inactive, so it doesn't count.
+    func setCovered(_ covered: Bool) {
+        cover.backgroundColor = dark ? UIColor(red: 0x12 / 255, green: 0x11 / 255, blue: 0x0F / 255, alpha: 1)
+                                     : UIColor(red: 0xF1 / 255, green: 0xED / 255, blue: 0xE1 / 255, alpha: 1)
+        guard covered, !checkingFace, let window = view.window else { cover.removeFromSuperview(); return }
+        view.endEditing(true)
+        cover.frame = window.bounds
+        window.addSubview(cover)   // on the window, so it also hides an open share sheet
+    }
+
+    private func load() {
+        let copy = saved.read()
+        if !copy.isEmpty { updateWidgets(copy) }
+        let boot: [String: Any] = ["saved": copy, "faceId": hasFaceID,
+                                   "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""]
+        guard let file = Bundle.main.url(forResource: "Bridge", withExtension: "js"),
+              let script = try? String(contentsOf: file, encoding: .utf8),
+              let json = try? JSONSerialization.data(withJSONObject: boot) else { return }
+        let source = script.replacingOccurrences(of: "/*BOOT*/{}/*END*/", with: String(decoding: json, as: UTF8.self))
+        let content = webView.configuration.userContentController
+        content.removeAllUserScripts()
+        content.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        webView.load(URLRequest(url: BundleScheme.start))
+    }
+
+    private func updateWidgets(_ values: [String: String]) {
+        if WidgetData.update(from: values) { WidgetCenter.shared.reloadAllTimelines() }
+    }
+
+    private var hasFaceID: Bool {
+        let context = LAContext()
+        return context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) && context.biometryType == .faceID
+    }
+
+    private func checkFace() async -> Bool {
+        let context = LAContext()
+        context.localizedFallbackTitle = ""   // the app's own PIN is the fallback
+        checkingFace = true
+        defer { checkingFace = false }
+        return (try? await context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: "Unlock Quit It")) ?? false
+    }
+
+    private func share(image dataURL: String, filename: String) async -> Bool {
+        guard let comma = dataURL.firstIndex(of: ","),
+              let data = Data(base64Encoded: String(dataURL[dataURL.index(after: comma)...])) else { return false }
+        let file = FileManager.default.temporaryDirectory.appending(path: (filename as NSString).lastPathComponent)
+        guard (try? data.write(to: file, options: .atomic)) != nil else { return false }
+        return await withCheckedContinuation { done in
+            let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+            sheet.completionWithItemsHandler = { _, completed, _, _ in
+                try? FileManager.default.removeItem(at: file)
+                done.resume(returning: completed)
+            }
+            present(sheet, animated: true)
+        }
+    }
+}
+
+extension WebViewController: WKScriptMessageHandlerWithReply {
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
+        guard let body = message.body as? [String: Any], let name = body["name"] as? String else { return (nil, "Bad message") }
+        switch name {
+        case "save":
+            if let data = body["data"] as? [String: String] {
+                saved.write(data)
+                updateWidgets(data)
+            }
+        case "theme":
+            dark = body["dark"] as? Bool ?? false
+        case "haptic":
+            if body["kind"] as? String == "error" { UINotificationFeedbackGenerator().notificationOccurred(.error) }
+            else { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+        case "faceId":
+            return (await checkFace(), nil)
+        case "share":
+            guard let image = body["image"] as? String, let filename = body["filename"] as? String else { return (false, nil) }
+            return (await share(image: image, filename: filename), nil)
+        default:
+            return (nil, "Unknown message")
+        }
+        return (true, nil)
+    }
+}
+
+extension WebViewController: WKNavigationDelegate {
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        action.request.url?.scheme == "quitit" ? .allow : .cancel
+    }
+
+    // iOS can stop the page while the app is in the background; start it again, locked.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { load() }
+}
