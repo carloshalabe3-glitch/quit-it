@@ -10,6 +10,10 @@
   // Set only inside the iPhone app (ios/QuitIt/Bridge.js); null on the web.
   var NATIVE = window.QuitItNative || null;
 
+  // Every text on screen goes through tr(), which gives it in the chosen language (lang.js).
+  var LANG = window.QuitItLang;
+  var tr = LANG.text;
+
   var PIN_MAX_FAILS = 5;
   var PIN_COOLDOWN_MS = 30000;
 
@@ -185,7 +189,7 @@
 
   function activeActivities() {
     var defaults = DEFAULT_ACTIVITIES.filter(function (a) { return data.removedDefaults.indexOf(a) === -1; });
-    return defaults.concat(data.customActivities);
+    return defaults.map(function (a) { return tr(a); }).concat(data.customActivities);
   }
 
   function activeHabits() {
@@ -249,31 +253,18 @@
     return total / segs.length;
   }
 
-  function formatStreak(ms, short) {
-    var totalMinutes = Math.floor(ms / MINUTE);
-    var totalHours = Math.floor(ms / HOUR);
-    var totalDays = Math.floor(ms / DAY);
-    if (totalDays >= 1) return { value: totalDays, unit: short ? (totalDays === 1 ? 'day' : 'days') : (totalDays === 1 ? 'day clean' : 'days clean') };
-    if (totalHours >= 1) return { value: totalHours, unit: short ? (totalHours === 1 ? 'hour' : 'hours') : (totalHours === 1 ? 'hour clean' : 'hours clean') };
-    var m = Math.max(0, totalMinutes);
-    return { value: m, unit: short ? (m === 1 ? 'minute' : 'minutes') : (m === 1 ? 'minute clean' : 'minutes clean') };
-  }
-
   // "2 days", "5 hours", "12 minutes", "under a minute"
   function formatDuration(ms) {
-    if (ms >= DAY) { var d = Math.floor(ms / DAY); return d + (d === 1 ? ' day' : ' days'); }
-    if (ms >= HOUR) { var h = Math.floor(ms / HOUR); return h + (h === 1 ? ' hour' : ' hours'); }
-    var m = Math.floor(ms / MINUTE);
-    if (m < 1) return 'under a minute';
-    return m + (m === 1 ? ' minute' : ' minutes');
+    if (ms < MINUTE) return tr('under a minute');
+    var p = figureParts(ms);
+    return p.value + ' ' + p.unit;
   }
 
   // Whole days once past a day; hours or minutes before that.
   function figureParts(ms) {
-    if (ms >= DAY) { var d = Math.floor(ms / DAY); return { value: String(d), unit: d === 1 ? 'day' : 'days' }; }
-    if (ms >= HOUR) { var h = Math.floor(ms / HOUR); return { value: String(h), unit: h === 1 ? 'hour' : 'hours' }; }
-    var m = Math.max(0, Math.floor(ms / MINUTE));
-    return { value: String(m), unit: m === 1 ? 'minute' : 'minutes' };
+    var word = ms >= DAY ? 'day' : ms >= HOUR ? 'hour' : 'minute';
+    var n = Math.max(0, Math.floor(ms / (ms >= DAY ? DAY : ms >= HOUR ? HOUR : MINUTE)));
+    return { value: String(n), unit: unitWord(n, word) };
   }
 
   function paintFigure(host, ms) {
@@ -288,32 +279,32 @@
     var d = new Date(ms);
     var opts = { weekday: 'short', month: 'short', day: 'numeric' };
     if (d.getFullYear() !== new Date().getFullYear()) opts = { month: 'short', day: 'numeric', year: 'numeric' };
-    return d.toLocaleDateString(undefined, opts) + ', ' +
-      d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    return d.toLocaleDateString(LANG.locale(), opts) + ', ' +
+      d.toLocaleTimeString(LANG.locale(), { hour: 'numeric', minute: '2-digit' });
   }
 
   function formatDateShort(ms) {
     var d = new Date(ms);
     var opts = { month: 'short', day: 'numeric' };
     if (d.getFullYear() !== new Date().getFullYear()) opts.year = 'numeric';
-    return d.toLocaleDateString(undefined, opts);
+    return d.toLocaleDateString(LANG.locale(), opts);
   }
 
   function formatTimeOnly(ms) {
-    return new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    return new Date(ms).toLocaleTimeString(LANG.locale(), { hour: 'numeric', minute: '2-digit' });
   }
 
   function relativeAgo(ms) {
     var diff = Date.now() - ms;
     var days = Math.floor(diff / DAY);
-    if (days <= 0) return 'today';
-    if (days === 1) return 'yesterday';
-    if (days < 30) return days + ' days ago';
+    if (days <= 0) return tr('today');
+    if (days === 1) return tr('yesterday');
+    if (days < 30) return tr('{n} days ago', { n: days });
     var months = Math.floor(days / 30);
-    if (months === 1) return 'a month ago';
-    if (months < 12) return months + ' months ago';
+    if (months === 1) return tr('a month ago');
+    if (months < 12) return tr('{n} months ago', { n: months });
     var years = Math.floor(months / 12);
-    return years === 1 ? 'a year ago' : years + ' years ago';
+    return years === 1 ? tr('a year ago') : tr('{n} years ago', { n: years });
   }
 
   function pad2(n) { return n < 10 ? '0' + n : String(n); }
@@ -379,12 +370,20 @@
     return svg;
   }
 
-  function plural(n, word) { return n + ' ' + (n === 1 ? word : word + 's'); }
+  function unitWord(n, word) { return tr(n === 1 ? word : word + 's'); }
+  function plural(n, word) { return n + ' ' + unitWord(n, word); }
+  function capital(text) { return text.charAt(0).toUpperCase() + text.slice(1); }
 
   // ---------- milestones (derived) ----------
 
   function milestoneDefaultTitle(days) {
-    return (days === 1 ? '1 day clean' : days + ' days clean');
+    return tr('{time} clean', { time: plural(days, 'day') });
+  }
+
+  // "1 week", for the places that don't need the "clean".
+  function goalName(m) {
+    if (!m.custom) return tr(m.title.replace(' clean', ''));
+    return m.custom.label ? m.title.replace(' clean', '') : plural(m.custom.days, 'day');
   }
 
   function habitMilestones(habit) {
@@ -504,7 +503,7 @@
       state.setupStage = 'create';
       state.setupFirstPin = null;
       state.setupBuffer = '';
-      $('setupSub').textContent = 'Choose a 4-digit PIN.';
+      $('setupSub').textContent = tr('Choose a 4-digit PIN.');
       renderPinDots('setupPinDots', 0);
       $('setupError').textContent = '';
       applyTheme();
@@ -513,7 +512,7 @@
       state.screen = 'lock';
       state.unlocked = false;
       state.lockBuffer = '';
-      $('lockSub').textContent = 'Enter your PIN';
+      $('lockSub').textContent = tr('Enter your PIN');
       renderPinDots('pinDots', 0);
       $('lockError').textContent = '';
       applyTheme();
@@ -561,7 +560,8 @@
     var pad = document.querySelector('[data-pad="lock"]');
     pad.classList.toggle('is-waiting', remaining > 0);
     if (remaining <= 0) {
-      if (state.screen === 'lock' && $('lockError').textContent.indexOf('Wait') === 0) $('lockError').textContent = '';
+      if (state.screen === 'lock' && pad.dataset.waited) $('lockError').textContent = '';
+      delete pad.dataset.waited;
       return;
     }
     function paint() {
@@ -572,8 +572,9 @@
         $('lockError').textContent = '';
         return;
       }
-      $('lockError').textContent = 'Wait ' + Math.ceil(r / 1000) + ' seconds.';
+      $('lockError').textContent = tr('Wait {time}.', { time: plural(Math.ceil(r / 1000), 'second') });
     }
+    pad.dataset.waited = '1';
     paint();
     lockoutTimer = setInterval(paint, 500);
   }
@@ -630,7 +631,7 @@
         locked = true;
       }
       saveData();
-      $('lockError').textContent = locked ? '' : "That's not it.";
+      $('lockError').textContent = locked ? '' : tr("That's not it.");
       renderPinDots('pinDots', 4, true);
       shakeDots('pinDots');
       setTimeout(function () {
@@ -646,7 +647,7 @@
       state.setupFirstPin = state.setupBuffer;
       state.setupBuffer = '';
       state.setupStage = 'confirm';
-      $('setupSub').textContent = 'Enter it again.';
+      $('setupSub').textContent = tr('Enter it again.');
       $('setupError').textContent = '';
       renderPinDots('setupPinDots', 0);
     } else {
@@ -659,14 +660,14 @@
         state.setupFirstPin = null;
         unlockApp();
       } else {
-        $('setupError').textContent = "Those didn't match. Start again.";
+        $('setupError').textContent = tr("Those didn't match. Start again.");
         renderPinDots('setupPinDots', 4, true);
         shakeDots('setupPinDots');
         setTimeout(function () {
           state.setupStage = 'create';
           state.setupFirstPin = null;
           state.setupBuffer = '';
-          $('setupSub').textContent = 'Choose a 4-digit PIN.';
+          $('setupSub').textContent = tr('Choose a 4-digit PIN.');
           $('setupError').textContent = '';
           renderPinDots('setupPinDots', 0);
         }, 600);
@@ -678,7 +679,7 @@
     state.changePinStage = 'current';
     state.changePinFirst = null;
     state.changePinBuffer = '';
-    $('changePinSub').textContent = 'Enter your current PIN.';
+    $('changePinSub').textContent = tr('Enter your current PIN.');
     $('changePinError').textContent = '';
     renderPinDots('changePinDots', 0);
     openSheet('changePinSheet');
@@ -692,7 +693,7 @@
       saveData();
       state.changePinStage = 'create';
       state.changePinBuffer = '';
-      $('changePinSub').textContent = 'Enter a new 4-digit PIN.';
+      $('changePinSub').textContent = tr('Enter a new 4-digit PIN.');
       $('changePinError').textContent = '';
       renderPinDots('changePinDots', 0);
       return;
@@ -702,7 +703,7 @@
     if (locked) data.pinLockedUntil = Date.now() + PIN_COOLDOWN_MS;
     saveData();
     if (locked) { state.changePinBuffer = ''; relock(); return; }
-    $('changePinError').textContent = "That's not it.";
+    $('changePinError').textContent = tr("That's not it.");
     renderPinDots('changePinDots', 4, true);
     shakeDots('changePinDots');
     setTimeout(function () {
@@ -719,7 +720,7 @@
       state.changePinFirst = state.changePinBuffer;
       state.changePinBuffer = '';
       state.changePinStage = 'confirm';
-      $('changePinSub').textContent = 'Enter it again.';
+      $('changePinSub').textContent = tr('Enter it again.');
       $('changePinError').textContent = '';
       renderPinDots('changePinDots', 0);
     } else {
@@ -731,9 +732,9 @@
         state.changePinBuffer = '';
         state.changePinFirst = null;
         closeSheet('changePinSheet');
-        showToast('PIN changed.');
+        showToast(tr('PIN changed.'));
       } else {
-        $('changePinError').textContent = "Those didn't match. Start again.";
+        $('changePinError').textContent = tr("Those didn't match. Start again.");
         renderPinDots('changePinDots', 4, true);
         shakeDots('changePinDots');
         setTimeout(function () {
@@ -742,7 +743,7 @@
           state.changePinStage = 'create';
           state.changePinFirst = null;
           state.changePinBuffer = '';
-          $('changePinSub').textContent = 'Enter a new 4-digit PIN.';
+          $('changePinSub').textContent = tr('Enter a new 4-digit PIN.');
           $('changePinError').textContent = '';
           renderPinDots('changePinDots', 0);
         }, 600);
@@ -779,7 +780,7 @@
     clearInterval(triggerTimerHandle);
     hideToast();
     state.lockBuffer = '';
-    $('lockSub').textContent = 'Enter your PIN';
+    $('lockSub').textContent = tr('Enter your PIN');
     renderPinDots('pinDots', 0);
     $('lockError').textContent = '';
     state.screen = 'lock';
@@ -867,14 +868,14 @@
     saveData();
     renderFaceIdRow();
     paintFaceIdKey();
-    showToast('Face ID is on.');
+    showToast(tr('Face ID is on.'));
   }
 
   function enableFaceId() {
     if (NATIVE) {
       NATIVE.checkFaceId().then(function (ok) {
         if (ok) faceIdTurnedOn('native');
-        else showToast('Face ID wasn’t turned on.');
+        else showToast(tr('Face ID wasn’t turned on.'));
       });
       return;
     }
@@ -882,7 +883,7 @@
       publicKey: {
         challenge: randomBytes(32),
         rp: { name: 'Ex Habit' },
-        user: { id: randomBytes(16), name: 'Ex Habit', displayName: 'Ex Habit lock screen' },
+        user: { id: randomBytes(16), name: 'Ex Habit', displayName: 'Ex Habit' },
         pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
         authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
         timeout: 60000,
@@ -891,7 +892,7 @@
     }).then(function (cred) {
       faceIdTurnedOn(bytesToB64(cred.rawId));
     }, function (err) {
-      showToast(err && err.name === 'NotAllowedError' ? 'Face ID wasn’t turned on.' : 'Face ID isn’t available here.');
+      showToast(err && err.name === 'NotAllowedError' ? tr('Face ID wasn’t turned on.') : tr('Face ID isn’t available here.'));
     });
   }
 
@@ -920,7 +921,7 @@
 
   function renderWidgetNames() {
     $('widgetGroup').classList.toggle('hidden', !NATIVE);
-    if (NATIVE) $('lockNote').textContent = 'It locks when you close it, or after 5 minutes away.';
+    if (NATIVE) $('lockNote').textContent = tr('It locks when you close it, or after 5 minutes away.');
     $('widgetNamesBtn').setAttribute('aria-checked', localStorage.getItem(WIDGET_NAMES_KEY) === '1' ? 'true' : 'false');
   }
 
@@ -936,7 +937,7 @@
     saveData();
     renderFaceIdRow();
     paintFaceIdKey();
-    showToast('Face ID is off.');
+    showToast(tr('Face ID is off.'));
   }
 
   // The answer has to be for this challenge, from this app, with Face ID actually checked.
@@ -1151,28 +1152,28 @@
   }
 
   function deleteHabit(habit) {
-    openConfirm('Delete ' + habit.name + '?', 'This removes it and every entry in its history from this device. There is no undo. Archiving keeps the history if you would rather just hide it.', function () {
+    openConfirm(tr('Delete {name}?', { name: habit.name }), tr('This removes it and every entry in its history from this device. There is no undo. Archiving keeps the history if you would rather just hide it.'), function () {
       data.habits = data.habits.filter(function (h) { return h.id !== habit.id; });
       saveData();
       closeConfirm();
       goToScreen('home');
-      showToast('Deleted.');
-    }, 'Delete');
+      showToast(tr('Deleted.'));
+    }, tr('Delete'));
   }
 
   function archiveHabit(habit) {
-    openConfirm('Archive this habit?', 'It leaves the ledger but keeps its full history. You can bring it back from Settings at any time.', function () {
+    openConfirm(tr('Archive this habit?'), tr('It leaves the ledger but keeps its full history. You can bring it back from Settings at any time.'), function () {
       habit.archived = true;
       saveData();
       closeConfirm();
       goToScreen('home');
-      showToast('Archived ' + habit.name + '.', { action: 'Undo', onAction: function () {
+      showToast(tr('Archived {name}.', { name: habit.name }), { action: tr('Undo'), onAction: function () {
         habit.archived = false;
         resyncMilestonesHit(habit);
         saveData();
         renderHome();
       } });
-    }, 'Archive', 'btn-ink');
+    }, tr('Archive'), 'btn-ink');
   }
 
   // ---------- press-and-hold menu ----------
@@ -1227,10 +1228,10 @@
 
   function openHabitMenu(habit, card) {
     var items = [
-      { label: 'Log a relapse', icon: 'relapse', destructive: true, run: function () { setCurrentHabit(habit.id); openRelapseSheet(habit.id); } },
-      { label: 'Streak card', icon: 'card', run: function () { openStreakCard(habit.id); } },
-      { label: 'Edit', icon: 'edit', run: function () { openHabitSheet(habit.id); } },
-      { label: 'Archive', icon: 'archive', run: function () { archiveHabit(habit); } }
+      { label: tr('Log a relapse'), icon: 'relapse', destructive: true, run: function () { setCurrentHabit(habit.id); openRelapseSheet(habit.id); } },
+      { label: tr('Streak card'), icon: 'card', run: function () { openStreakCard(habit.id); } },
+      { label: tr('Edit'), icon: 'edit', run: function () { openHabitSheet(habit.id); } },
+      { label: tr('Archive'), icon: 'archive', run: function () { archiveHabit(habit); } }
     ];
     var rect = card.getBoundingClientRect();
     var preview = el('div', 'ctx-preview');
@@ -1248,10 +1249,10 @@
   function openDetailMenu() {
     var habit = findHabit(state.currentHabitId);
     if (!habit) return;
-    var items = [{ label: 'Edit', icon: 'edit', run: function () { openHabitSheet(habit.id); } }];
-    if (!countsFromRelapse(habit)) items.push({ label: 'Correct the start', icon: 'clock', run: function () { openLastRelapseSheet(habit.id); } });
-    items.push({ label: 'Archive', icon: 'archive', run: function () { archiveHabit(habit); } });
-    items.push({ label: 'Delete', icon: 'trash', destructive: true, run: function () { deleteHabit(habit); } });
+    var items = [{ label: tr('Edit'), icon: 'edit', run: function () { openHabitSheet(habit.id); } }];
+    if (!countsFromRelapse(habit)) items.push({ label: tr('Correct the start'), icon: 'clock', run: function () { openLastRelapseSheet(habit.id); } });
+    items.push({ label: tr('Archive'), icon: 'archive', run: function () { archiveHabit(habit); } });
+    items.push({ label: tr('Delete'), icon: 'trash', destructive: true, run: function () { deleteHabit(habit); } });
     var rect = $('detailMoreBtn').getBoundingClientRect();
     showMenu(items, function (backdrop, menu) {
       backdrop.classList.add('is-light');
@@ -1353,13 +1354,14 @@
 
   function paintHomeCard(habit, ref) {
     var ms = currentStreakMs(habit);
-    var parts = formatStreak(ms, true);
+    var parts = figureParts(ms);
     ref.numEl.textContent = parts.value;
     ref.unitEl.textContent = parts.unit;
     paintHomeTally(ref, Math.floor(ms / DAY), (ms % DAY) / DAY);
     var next = nextMilestone(habit);
-    ref.card.setAttribute('aria-label', habit.name + ', ' + parts.value + ' ' + parts.unit + ' clean. ' +
-      (next ? 'Next goal ' + next.title.replace(' clean', '') + ', in ' + formatDuration(next.ms - ms) + '.' : 'Past every milestone.'));
+    var said = { name: habit.name, streak: parts.value + ' ' + parts.unit };
+    if (next) { said.goal = goalName(next); said.time = formatDuration(next.ms - ms); }
+    ref.card.setAttribute('aria-label', tr(next ? '{name}, {streak} clean. Next goal {goal}, in {time}.' : '{name}, {streak} clean. Past every milestone.', said));
   }
 
   // Up to 74 days (three rows with today) the tally sits beside the number; longer ones get the card's full
@@ -1397,7 +1399,7 @@
   function paintHomeProgress(habit, ref) {
     var p = milestoneProgress(habit);
     ref.fill.style.width = Math.round(p.ratio * 100) + '%';
-    var key = p.next ? p.next.title.replace(' clean', '') : 'All reached';
+    var key = p.next ? goalName(p.next) : tr('All reached');
     if (ref.goalKey === key) return;
     ref.goalKey = key;
     ref.goal.innerHTML = '';
@@ -1411,12 +1413,12 @@
     label.innerHTML = '';
     if (!p.next) {
       label.appendChild(useSymbol('sym-flag'));
-      label.appendChild(el('span', '', 'All reached'));
+      label.appendChild(el('span', '', tr('All reached')));
       return;
     }
     var remaining = p.next.ms - currentStreakMs(habit);
     label.appendChild(useSymbol('sym-flag'));
-    label.appendChild(el('span', '', p.next.title.replace(' clean', '') + ' in ' + formatDuration(remaining)));
+    label.appendChild(el('span', '', tr('{goal} in {time}', { goal: goalName(p.next), time: formatDuration(remaining) })));
   }
 
   // ---------- detail ----------
@@ -1488,7 +1490,7 @@
   function paintClock(habit, live) {
     var ms = currentStreakMs(habit);
     var d = Math.floor(ms / DAY), h = Math.floor((ms % DAY) / HOUR), m = Math.floor((ms % HOUR) / MINUTE);
-    var big = formatStreak(ms, true);
+    var big = figureParts(ms);
     setFigure($('detailStreakNum'), String(big.value), live);
     $('detailStreakUnit').textContent = big.unit;
     setFigure($('heroHours'), String(h), live);
@@ -1497,7 +1499,7 @@
     $('heroMinutesRow').classList.toggle('hidden', d < 1 && h < 1);
     var clock = $('heroClock');
     clock.dataset.digits = Math.min(5, String(big.value).length);
-    clock.setAttribute('aria-label', plural(d, 'day') + ', ' + plural(h, 'hour') + ', ' + plural(m, 'minute') + ' clean');
+    clock.setAttribute('aria-label', tr('{time} clean', { time: plural(d, 'day') + ', ' + plural(h, 'hour') + ', ' + plural(m, 'minute') }));
 
     // Like Home, the tally starts once there is a whole day to show.
     $('heroTally').classList.toggle('hidden', d < 1);
@@ -1651,7 +1653,7 @@
     var nU = habit.urges.length, nR = habit.relapses.length;
     if (!nU && !nR) {
       var none = el('div', 'card');
-      none.appendChild(el('p', 'empty-note', 'Nothing to compare yet.'));
+      none.appendChild(el('p', 'empty-note', tr('Nothing to compare yet.')));
       body.appendChild(none);
       return;
     }
@@ -1684,14 +1686,14 @@
     var passed = outcomes.filter(function (o) { return o === 'passed'; }).length;
     var settled = outcomes.filter(function (o) { return o !== 'open'; }).length;
     var row = el('div', 'figures');
-    row.appendChild(reportFigure(outcomes.length, '', 'Urges', 'ink'));
-    row.appendChild(reportFigure(settled ? passed : '–', settled ? 'of ' + settled : '', 'Passed'));
-    row.appendChild(reportFigure(habit.relapses.length, '', 'Relapses', 'terra'));
+    row.appendChild(reportFigure(outcomes.length, '', tr('Urges'), 'ink'));
+    row.appendChild(reportFigure(settled ? passed : '–', settled ? tr('of {n}', { n: settled }) : '', tr('Passed')));
+    row.appendChild(reportFigure(habit.relapses.length, '', tr('Relapses'), 'terra'));
     wrap.appendChild(row);
     if (outcomes.length) {
       var strip = el('div', 'outcome-row');
       strip.setAttribute('role', 'img');
-      strip.setAttribute('aria-label', settled ? passed + ' of ' + settled + ' urges passed' : plural(outcomes.length, 'urge'));
+      strip.setAttribute('aria-label', settled ? tr('{a} of {b} urges passed', { a: passed, b: settled }) : plural(outcomes.length, 'urge'));
       outcomes.slice(-90).forEach(function (o, i) {
         var mark = el('i', o === 'lost' ? 'is-lost' : (o === 'open' ? 'is-open' : ''));
         mark.style.setProperty('--i', i);
@@ -1725,7 +1727,7 @@
   }
 
   function hourLabel(h, compact) {
-    var s = new Date(2000, 0, 1, h).toLocaleTimeString(undefined, { hour: 'numeric' });
+    var s = new Date(2000, 0, 1, h).toLocaleTimeString(LANG.locale(), { hour: 'numeric' });
     return compact ? s.replace(/\s+/g, '').toLowerCase() : s;
   }
 
@@ -1733,7 +1735,7 @@
     var parts = [];
     if (u) parts.push(plural(u, 'urge'));
     if (r) parts.push(plural(r, 'relapse'));
-    return parts.length ? parts.join(' · ') : 'nothing logged';
+    return parts.length ? parts.join(' · ') : tr('nothing logged');
   }
 
   // Columns of unit marks. o: { up, down, blockWidth, labels, shade, aria, describe }
@@ -1811,13 +1813,13 @@
       BANDS.forEach(function (b, i) { if (b.test(hr)) bandCounts[i]++; });
     });
     var peak = clearPeak(bandCounts, 0.4);
-    var block = chartBlock('Time of day', peak === -1 ? '' : BANDS[peak].label);
+    var block = chartBlock(tr('Time of day'), peak === -1 ? '' : tr(BANDS[peak].label));
     var chart = buildMirrorChart({
       up: up, down: down, blockWidth: 9.5,
       labels: up.map(function (c, i) { return i % 6 === 0 ? hourLabel(i, true) : null; }),
       labelAnchor: 'start',
       shade: [[0, 5], [22, 24]],
-      aria: 'Urges and relapses by hour of the day',
+      aria: tr('Urges and relapses by hour of the day'),
       describe: function (i) { return hourLabel(i) + ' · ' + countPhrase(up[i], down[i]); }
     });
     block.appendChild(chart.svg);
@@ -1831,12 +1833,12 @@
     habit.relapses.forEach(function (t) { down[new Date(t).getDay()]++; });
     patternSeries(habit).forEach(function (t) { lead[new Date(t).getDay()]++; });
     var peak = clearPeak(lead, 0.34);
-    var block = chartBlock('Day of week', peak === -1 ? '' : WEEKDAYS_LONG[peak]);
+    var block = chartBlock(tr('Day of week'), peak === -1 ? '' : tr(WEEKDAYS_LONG[peak]));
     var chart = buildMirrorChart({
       up: up, down: down, blockWidth: 26,
-      labels: WEEKDAYS.map(function (d) { return d.charAt(0); }),
-      aria: 'Urges and relapses by day of the week',
-      describe: function (i) { return WEEKDAYS_LONG[i] + ' · ' + countPhrase(up[i], down[i]); }
+      labels: WEEKDAYS.map(function (d) { return tr(d).charAt(0); }),
+      aria: tr('Urges and relapses by day of the week'),
+      describe: function (i) { return tr(WEEKDAYS_LONG[i]) + ' · ' + countPhrase(up[i], down[i]); }
     });
     block.appendChild(chart.svg);
     block.appendChild(chart.tip);
@@ -1851,11 +1853,11 @@
     if (items.length > MAX) items = items.slice(items.length - MAX);
     var best = bestStreakMs(habit);
 
-    var block = chartBlock('Streaks', 'best ' + formatDuration(best));
+    var block = chartBlock(tr('Streaks'), tr('best {time}', { time: formatDuration(best) }));
 
     var W = 320, H = 98, padB = 16, padT = 16;
     var svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'chart', role: 'img' });
-    svg.setAttribute('aria-label', 'Streak lengths, oldest to newest');
+    svg.setAttribute('aria-label', tr('Streak lengths, oldest to newest'));
     var slot = W / Math.max(items.length, 10);
     var sw = Math.max(2.5, Math.min(5, slot * 0.3));
     var maxMs = Math.max(best, DAY);
@@ -1884,12 +1886,12 @@
         if (isBest) bestLabelled = true;
         var anchor = cx < 14 ? 'start' : (cx > W - 14 ? 'end' : 'middle');
         var lbl = svgEl('text', { x: anchor === 'middle' ? cx : (anchor === 'start' ? cx - sw / 2 : cx + sw / 2), y: base - h - 5, 'text-anchor': anchor, class: 'bar-lbl' + (it.current ? ' strong' : '') });
-        lbl.textContent = it.current ? 'NOW' : 'BEST';
+        lbl.textContent = it.current ? tr('NOW') : tr('BEST');
         svg.appendChild(lbl);
       }
       var hit = svgEl('rect', { x: slot * i, y: 0, width: slot, height: H, class: 'hit' });
       var describe = function () {
-        var when = it.current ? 'since ' + formatDateShort(it.start) : formatDateShort(it.start) + ' to ' + formatDateShort(it.end);
+        var when = it.current ? tr('since {date}', { date: formatDateShort(it.start) }) : tr('{a} to {b}', { a: formatDateShort(it.start), b: formatDateShort(it.end) });
         tip.textContent = formatDuration(it.ms) + ' · ' + when;
         strokes.forEach(function (b) { b.classList.remove('is-active'); });
         if (!it.current) stroke.classList.add('is-active');
@@ -1904,7 +1906,7 @@
     svg.appendChild(first);
 
     block.appendChild(svg);
-    tip.textContent = useTip('pattern-bars') ? 'Tap a stroke for its dates.' : '';
+    tip.textContent = useTip('pattern-bars') ? tr('Tap a stroke for its dates.') : '';
     block.appendChild(tip);
     return block;
   }
@@ -1917,7 +1919,7 @@
     var year = viewDate.getFullYear();
     var month = viewDate.getMonth();
 
-    $('calMonthLabel').textContent = viewDate.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    $('calMonthLabel').textContent = capital(viewDate.toLocaleDateString(LANG.locale(), { month: 'long', year: 'numeric' }));
 
     // How many relapses this month holds; hidden for months before the ledger began.
     var monthEnd = new Date(year, month + 1, 1).getTime();
@@ -1925,7 +1927,7 @@
     var countEl = $('calMonthCount');
     countEl.classList.toggle('hidden', monthEnd <= ledgerStart(habit));
     countEl.classList.toggle('is-clean', inMonth === 0);
-    countEl.textContent = inMonth === 0 ? 'No relapses' : inMonth === 1 ? '1 relapse' : inMonth + ' relapses';
+    countEl.textContent = inMonth === 0 ? tr('No relapses') : plural(inMonth, 'relapse');
 
     var relapseDays = {};
     habit.relapses.forEach(function (ts) {
@@ -1956,7 +1958,7 @@
       var cell = el(past ? 'button' : 'div', 'cal-cell', String(day));
       cell.style.setProperty('--i', day);
       var key = year + '-' + month + '-' + day;
-      if (cellDate.getTime() === todayDate.getTime()) cell.classList.add('today');
+      if (cellDate.getTime() === todayDate.getTime()) cell.classList.add(tr('today'));
       if (!past) {
         cell.classList.add('future');
       } else {
@@ -1973,7 +1975,7 @@
           if (day === 1 || cellDate.getDay() === 0 || !isClean(day - 1)) cell.classList.add('is-start');
           if (day === daysInMonth || cellDate.getDay() === 6 || !isClean(day + 1)) cell.classList.add('is-end');
         }
-        cell.setAttribute('aria-label', formatDateShort(cellDate.getTime()) + (relapseDays[key] ? ', relapse' : cell.classList.contains('clean') ? ', clean' : ''));
+        cell.setAttribute('aria-label', tr(relapseDays[key] ? '{date}, relapse' : cell.classList.contains('clean') ? '{date}, clean' : '{date}', { date: formatDateShort(cellDate.getTime()) }));
       }
       grid.appendChild(cell);
     }
@@ -1990,7 +1992,7 @@
     var host = $('historyList');
     host.innerHTML = '';
     if (habit.relapses.length === 0) {
-      host.appendChild(el('p', 'empty-note', 'No relapses on record. If one happens, log it here and the count simply restarts.'));
+      host.appendChild(el('p', 'empty-note', tr('No relapses on record. If one happens, log it here and the count simply restarts.')));
       return;
     }
     var sorted = habit.relapses.slice().sort(function (a, b) { return b - a; });
@@ -2002,15 +2004,15 @@
       var main = el('div', 'history-main');
       main.appendChild(el('span', 'history-date', formatDateShort(ts) + ', ' + formatTimeOnly(ts) + ' · ' + relativeAgo(ts)));
       var seg = segByEnd[ts];
-      if (seg && seg.ms > 0) main.appendChild(el('span', 'history-gap', 'Ended a streak of ' + formatDuration(seg.ms)));
+      if (seg && seg.ms > 0) main.appendChild(el('span', 'history-gap', tr('Ended a streak of {time}', { time: formatDuration(seg.ms) })));
       row.appendChild(main);
-      var rm = el('button', 'history-remove', 'Remove');
+      var rm = el('button', 'history-remove', tr('Remove'));
       rm.addEventListener('click', function () {
-        openConfirm('Remove this entry?', 'It comes off the history. If it was the most recent one, your current streak will be recalculated from the entry before it.', function () {
+        openConfirm(tr('Remove this entry?'), tr('It comes off the history. If it was the most recent one, your current streak will be recalculated from the entry before it.'), function () {
           removeRelapseEntry(habit.id, ts);
           closeConfirm();
-          showToast('Entry removed.');
-        }, 'Remove');
+          showToast(tr('Entry removed.'));
+        }, tr('Remove'));
       });
       row.appendChild(rm);
       host.appendChild(row);
@@ -2041,28 +2043,28 @@
       }
       row.appendChild(mark);
       var titleWrap = el('div');
-      titleWrap.appendChild(el('span', 'ms-title', m.title.replace(' clean', '')));
+      titleWrap.appendChild(el('span', 'ms-title', goalName(m)));
       row.appendChild(titleWrap);
 
       var metaWrap = el('div', 'ms-meta');
       if (rec.inCurrent) {
-        metaWrap.textContent = 'Reached ' + formatDateShort(streakStart(habit) + m.ms) + (rec.count > 1 ? ' · ' + rec.count + '×' : '');
+        metaWrap.textContent = tr('Reached {date}', { date: formatDateShort(streakStart(habit) + m.ms) }) + (rec.count > 1 ? ' · ' + rec.count + '×' : '');
       } else if (next && m.key === next.key) {
-        metaWrap.textContent = 'In ' + formatDuration(m.ms - cur) + (rec.count ? ' · reached ' + rec.count + '× before' : '');
+        metaWrap.textContent = tr('In {time}', { time: formatDuration(m.ms - cur) }) + (rec.count ? ' · ' + tr('reached {n}× before', { n: rec.count }) : '');
       } else {
-        metaWrap.textContent = rec.count ? 'Reached ' + rec.count + '× before' : '';
+        metaWrap.textContent = rec.count ? tr('Reached {n}× before', { n: rec.count }) : '';
       }
       if (m.custom) {
-        var rm = el('button', 'ms-remove', 'Remove');
+        var rm = el('button', 'ms-remove', tr('Remove'));
         rm.addEventListener('click', function () {
-          openConfirm('Remove this goal?', 'Only the goal goes. Your streak and history are untouched.', function () {
+          openConfirm(tr('Remove this goal?'), tr('Only the goal goes. Your streak and history are untouched.'), function () {
             habit.customMilestones = habit.customMilestones.filter(function (x) { return x.id !== m.custom.id; });
             resyncMilestonesHit(habit);
             saveData();
             closeConfirm();
             renderMilestoneList(habit);
             if (detailRefs) paintProgress(habit, detailRefs.fill, detailRefs.nextLabel);
-          }, 'Remove');
+          }, tr('Remove'));
         });
         metaWrap.appendChild(document.createTextNode(metaWrap.textContent ? ' ' : ''));
         metaWrap.appendChild(rm);
@@ -2085,7 +2087,7 @@
     var exists = habit.customMilestones.some(function (m) { return m.days === days; }) ||
       MILESTONES.some(function (m) { return m.ms === days * DAY; });
     if (exists) {
-      showToast('There is already a goal at ' + plural(days, 'day') + '.');
+      showToast(tr('There is already a goal at {time}.', { time: plural(days, 'day') }));
       return;
     }
     habit.customMilestones.push({ id: uid(), days: days, label: labelInput.value.trim() });
@@ -2097,7 +2099,7 @@
     labelInput.blur();
     renderMilestoneList(habit);
     if (detailRefs) paintProgress(habit, detailRefs.fill, detailRefs.nextLabel);
-    showToast('Goal set at ' + plural(days, 'day') + '.');
+    showToast(tr('Goal set at {time}.', { time: plural(days, 'day') }));
   }
 
   // ---------- streak card ----------
@@ -2112,7 +2114,7 @@
     canvas.height = H;
     var ctx = canvas.getContext('2d');
     var ms = currentStreakMs(habit);
-    var parts = formatStreak(ms, true);
+    var parts = figureParts(ms);
     var days = Math.floor(ms / DAY);
 
     ctx.fillStyle = PAPER;
@@ -2140,7 +2142,7 @@
     ctx.fillText('Ex Habit', M + 62, 121);
     ctx.fillStyle = INK2;
     ctx.font = '600 21px ' + CARD_SANS;
-    var dateText = new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase();
+    var dateText = new Date().toLocaleDateString(LANG.locale(), { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase();
     drawTracked(ctx, dateText, W - M - trackedWidth(ctx, dateText, 4.5), 119, 4.5);
     ctx.fillStyle = INK;
     ctx.fillRect(M, 152, W - M * 2, 5);
@@ -2161,7 +2163,7 @@
 
     ctx.font = 'italic 400 66px ' + CARD_SERIF;
     ctx.fillStyle = INK;
-    ctx.fillText(parts.unit + ' clean', M, numY + 98);
+    ctx.fillText(tr('{time} clean', { time: parts.unit }), M, numY + 98);
 
     // the days, tallied; today's stroke is still being drawn
     var top = 968, room = 176;
@@ -2183,11 +2185,11 @@
     var colB = W / 2 + 24;
     ctx.fillStyle = INK3;
     ctx.font = '600 21px ' + CARD_SANS;
-    drawTracked(ctx, 'SINCE', M, 1228, 4.5);
-    drawTracked(ctx, 'BEST', colB, 1228, 4.5);
+    drawTracked(ctx, tr('SINCE'), M, 1228, 4.5);
+    drawTracked(ctx, tr('BEST'), colB, 1228, 4.5);
     ctx.fillStyle = INK;
     ctx.font = '600 44px ' + CARD_SERIF;
-    ctx.fillText(new Date(streakStart(habit)).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }), M, 1284);
+    ctx.fillText(new Date(streakStart(habit)).toLocaleDateString(LANG.locale(), { day: 'numeric', month: 'short', year: 'numeric' }), M, 1284);
     ctx.fillText(formatDuration(bestStreakMs(habit)), colB, 1284);
 
     return canvas;
@@ -2230,7 +2232,7 @@
     document.fonts.ready.then(function () {
       var canvas = drawStreakCard(habit);
       var img = document.createElement('img');
-      img.alt = 'Streak card for ' + habit.name;
+      img.alt = tr('Streak card for {name}', { name: habit.name });
       img.src = canvas.toDataURL('image/png');
       preview.appendChild(img);
       canvas.toBlob(function (blob) {
@@ -2239,16 +2241,16 @@
         cardUrl = blob ? URL.createObjectURL(blob) : null;
         var link = $('cardDownloadLink');
         link.href = cardUrl || '#';
-        link.download = habit.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '-streak.png';
+        link.download = habit.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '-' + tr('streak') + '.png';
         var file = blob ? new File([blob], link.download, { type: 'image/png' }) : null;
         var canShare = !!NATIVE || !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
         $('cardShareBtn').disabled = false;
-        $('cardShareBtn').textContent = canShare ? 'Share' : 'Save image';
+        $('cardShareBtn').textContent = canShare ? tr('Share') : tr('Save image');
         $('cardShareBtn').dataset.mode = canShare ? 'share' : 'save';
         $('cardDownloadLink').classList.toggle('hidden', !canShare || !!NATIVE);   // the iPhone share sheet has its own Save Image
         $('cardHint').textContent = canShare
-          ? 'Only what you see here goes in the image. Nothing else.'
-          : 'Only what you see here goes in the image.' + (useTip('card-save') ? ' On iPhone, you can also press and hold it to save.' : '');
+          ? tr('Only what you see here goes in the image. Nothing else.')
+          : tr('Only what you see here goes in the image.') + (useTip('card-save') ? ' ' + tr('On iPhone, you can also press and hold it to save.') : '');
       }, 'image/png');
     });
     openSheet('cardSheet');
@@ -2264,7 +2266,7 @@
     }
     if ($('cardShareBtn').dataset.mode === 'share') {
       var file = new File([cardBlob], link.download, { type: 'image/png' });
-      navigator.share({ files: [file], title: habit.name + ' streak' }).then(function () {
+      navigator.share({ files: [file], title: tr('{name} streak', { name: habit.name }) }).then(function () {
         closeSheet('cardSheet');
       }).catch(function () {});
     } else {
@@ -2280,7 +2282,7 @@
     renderWidgetNames();
     renderArchived();
     $('activitiesCount').textContent = activeActivities().length;
-    $('aboutVersion').textContent = 'Version ' + (NATIVE ? NATIVE.version : APP_VERSION);
+    $('aboutVersion').textContent = tr('Version {n}', { n: NATIVE ? NATIVE.version : APP_VERSION });
   }
 
   function renderArchived() {
@@ -2293,15 +2295,15 @@
       var row = el('div', 'archived-row');
       if (habit.emoji) row.appendChild(makeIconEl(habit.emoji, 'habit-emoji'));
       row.appendChild(el('span', 'habit-name-text', habit.name));
-      var restoreBtn = el('button', 'btn btn-sm', 'Restore');
-      restoreBtn.setAttribute('aria-label', 'Restore ' + habit.name);
+      var restoreBtn = el('button', 'btn btn-sm', tr('Restore'));
+      restoreBtn.setAttribute('aria-label', tr('Restore {name}', { name: habit.name }));
       restoreBtn.addEventListener('click', function () {
         habit.archived = false;
         resyncMilestonesHit(habit);
         saveData();
         renderArchived();
         if (archived.length === 1) closeSheet('archivedSheet');
-        showToast('Restored: ' + habit.name);
+        showToast(tr('Restored: {name}', { name: habit.name }));
       });
       row.appendChild(restoreBtn);
       host.appendChild(row);
@@ -2313,7 +2315,7 @@
   function openHabitSheet(habitId) {
     state.editingHabitId = habitId || null;
     var habit = habitId ? findHabit(habitId) : null;
-    $('habitSheetTitle').textContent = habit ? 'Edit habit' : 'Add a habit';
+    $('habitSheetTitle').textContent = habit ? tr('Edit habit') : tr('Add a habit');
     $('habitNameInput').value = habit ? habit.name : '';
     $('habitWhyInput').value = habit ? (habit.why || '') : '';
     $('habitSheetError').textContent = '';
@@ -2341,8 +2343,8 @@
       opt.type = 'button';
       if (!em) {
         opt.classList.add('icon-opt-blank');
-        opt.textContent = 'none';
-        opt.setAttribute('aria-label', 'No mark');
+        opt.textContent = tr('none');
+        opt.setAttribute('aria-label', tr('No mark'));
       } else {
         opt.innerHTML = iconMarkup(em) || '';
         opt.setAttribute('aria-label', em);
@@ -2361,7 +2363,7 @@
     var why = $('habitWhyInput').value.trim();
     var errEl = $('habitSheetError');
     if (!name) {
-      errEl.textContent = 'Give it a name, even a short one.';
+      errEl.textContent = tr('Give it a name, even a short one.');
       $('habitNameInput').focus();
       return;
     }
@@ -2374,12 +2376,12 @@
       closeSheet('habitSheet');
       if (state.screen === 'detail') renderDetail(habit.id);
       else renderHome();
-      showToast('Saved.');
+      showToast(tr('Saved.'));
     } else {
       var since = parseDateTimeInputs($('habitSinceDate').value, $('habitSinceTime').value);
       if (isNaN(since)) since = Date.now();
       if (since > Date.now() + MINUTE) {
-        errEl.textContent = "That start is in the future. Pick a time up to now.";
+        errEl.textContent = tr("That start is in the future. Pick a time up to now.");
         return;
       }
       since = Math.min(since, Date.now());
@@ -2402,7 +2404,7 @@
       saveData();
       closeSheet('habitSheet');
       goToScreen('home');
-      showToast('Added. The count is running.');
+      showToast(tr('Added. The count is running.'));
     }
   }
 
@@ -2429,12 +2431,12 @@
     var restarted = streakStart(habit) === ts;
     if (state.screen === 'detail') renderDetail(habitId, { reset: restarted });
     else renderHome();
-    showToast(restarted ? 'Logged. Counting from ' + (Date.now() - ts < MINUTE ? 'now.' : formatDateShort(ts) + '.') : 'Added to your history. Your streak hasn’t changed.', {
-      action: 'Undo',
+    showToast(restarted ? (Date.now() - ts < MINUTE ? tr('Logged. Counting from now.') : tr('Logged. Counting from {date}.', { date: formatDateShort(ts) })) : tr('Added to your history. Your streak hasn’t changed.'), {
+      action: tr('Undo'),
       duration: 6000,
       onAction: function () {
         removeRelapseEntry(habitId, ts, true);
-        showToast(restarted ? 'Undone. The streak is back.' : 'Undone.');
+        showToast(restarted ? tr('Undone. The streak is back.') : tr('Undone.'));
       }
     });
   }
@@ -2472,10 +2474,10 @@
     var habit = findHabit(habitId);
     if (!habit) return;
     state.relapseMode = null;
-    $('relapseTitle').textContent = day ? 'Log a relapse on ' + formatDateShort(day.getTime()) + '?' : 'Log a relapse';
+    $('relapseTitle').textContent = day ? tr('Log a relapse on {date}?', { date: formatDateShort(day.getTime()) }) : tr('Log a relapse');
     $('relapseText').textContent = day
-      ? 'Add the time, as close as you remember.'
-      : 'The count restarts. Your history and best streak stay.';
+      ? tr('Add the time, as close as you remember.')
+      : tr('The count restarts. Your history and best streak stay.');
     $('relapseChoices').classList.toggle('hidden', !!day);
     $('relapseWhenFields').classList.add('hidden');
     $('relapseSaveBtn').classList.add('hidden');
@@ -2507,8 +2509,8 @@
     if (!habit) return;
     var errEl = $('relapseError');
     var ts = parseDateTimeInputs($('relapseDate').value, $('relapseTime').value);
-    if (isNaN(ts) || !$('relapseTime').value) { errEl.textContent = 'Enter a date and time.'; return; }
-    if (ts > Date.now()) { errEl.textContent = "That's in the future. Pick a time up to now."; return; }
+    if (isNaN(ts) || !$('relapseTime').value) { errEl.textContent = tr('Enter a date and time.'); return; }
+    if (ts > Date.now()) { errEl.textContent = tr("That's in the future. Pick a time up to now."); return; }
     closeSheet('relapseSheet');
     logRelapse(habit.id, ts);
   }
@@ -2524,7 +2526,7 @@
     var now = new Date();
     $('lastRelapseDate').max = dateInputValue(now);
     $('lastRelapseError').textContent = '';
-    $('lastRelapseText').textContent = 'This sets the moment you actually stopped, so the count starts from there. Nothing is logged as a relapse.';
+    $('lastRelapseText').textContent = tr('This sets the moment you actually stopped, so the count starts from there. Nothing is logged as a relapse.');
     openSheet('lastRelapseSheet');
   }
 
@@ -2533,15 +2535,15 @@
     if (!habit) return;
     var errEl = $('lastRelapseError');
     var ts = parseDateTimeInputs($('lastRelapseDate').value, $('lastRelapseTime').value);
-    if (isNaN(ts)) { errEl.textContent = 'Enter a date and time.'; return; }
-    if (ts > Date.now()) { errEl.textContent = "That's in the future. Pick a time up to now."; return; }
+    if (isNaN(ts)) { errEl.textContent = tr('Enter a date and time.'); return; }
+    if (ts > Date.now()) { errEl.textContent = tr("That's in the future. Pick a time up to now."); return; }
     if (habit.lastRelapseAt && ts <= habit.lastRelapseAt) {
-      errEl.textContent = 'That is before your relapse on ' + formatDateShort(habit.lastRelapseAt) + ', so the count would start there instead.';
+      errEl.textContent = tr('That is before your relapse on {date}, so the count would start there instead.', { date: formatDateShort(habit.lastRelapseAt) });
       return;
     }
     correctTrackingStart(habit.id, ts);
     closeSheet('lastRelapseSheet');
-    showToast('Start corrected.');
+    showToast(tr('Start corrected.'));
   }
 
   // ---------- sheets ----------
@@ -2638,7 +2640,7 @@
     $('confirmTitle').textContent = title;
     $('confirmText').textContent = text;
     var ok = $('confirmOk');
-    ok.textContent = okLabel || 'Confirm';
+    ok.textContent = okLabel || tr('Confirm');
     ok.className = 'btn ' + (okClass || 'btn-danger');
     state.confirmCallback = onConfirm;
     openSheet('confirmSheet');
@@ -2682,7 +2684,7 @@
 
   function pickActivity() {
     var pool = activeActivities();
-    if (pool.length === 0) return FALLBACK_ACTIVITY;
+    if (pool.length === 0) return tr(FALLBACK_ACTIVITY);
     if (pool.length === 1) return pool[0];
     var choice;
     do {
@@ -2756,7 +2758,7 @@
     // ...and draws back into the button it came from.
     inkWipe(false, null, function () {
       goToScreen(dest, null, 'instant');
-      if (stayed >= 2 * MINUTE) showToast('You stayed with it for ' + formatDuration(stayed) + '.');
+      if (stayed >= 2 * MINUTE) showToast(tr('You stayed with it for {time}.', { time: formatDuration(stayed) }));
       return dest === 'detail' ? $('triggerBtn') : $('homeTriggerBtn');
     });
   }
@@ -2970,7 +2972,7 @@
     $('triggerShell').classList.remove('is-breathing');
     $('breathRounds').classList.remove('is-done');
     $('breathPhase').classList.remove('is-changing');
-    $('breathPhase').textContent = 'Hold to breathe';
+    $('breathPhase').textContent = tr('Hold to breathe');
     $('breathArc').style.strokeDasharray = '0 2';
     $('breathCount').textContent = '';
   }
@@ -3016,8 +3018,8 @@
       $('triggerShell').classList.remove('is-breathing');
       $('breathArc').style.strokeDasharray = '0 2';
       paintBreathRounds(true);
-      setBreathPhase('Done');
-      $('breathCount').textContent = 'Four rounds done.';
+      setBreathPhase(tr('Done'));
+      $('breathCount').textContent = tr('Four rounds done.');
       return;
     }
     var idx = Math.floor(breath.elapsed / BREATH_PHASE_MS);
@@ -3027,11 +3029,11 @@
     $('breathArc').style.strokeDasharray = within.toFixed(4) + ' 2';
     paintBreathRounds(false);
     if (!breath.holding) {
-      setBreathPhase('Hold to go on');
+      setBreathPhase(tr('Hold to go on'));
       return;
     }
-    setBreathPhase(phase.label);
-    var spoken = 'Round ' + (Math.floor(idx / BREATH_PHASES.length) + 1) + ' of ' + BREATH_ROUNDS;
+    setBreathPhase(tr(phase.label));
+    var spoken = tr('Round {a} of {b}', { a: Math.floor(idx / BREATH_PHASES.length) + 1, b: BREATH_ROUNDS });
     if ($('breathCount').textContent !== spoken) $('breathCount').textContent = spoken;
   }
 
@@ -3088,7 +3090,7 @@
       if (newlyHit.length) {
         // Several crossed while the app was closed: acknowledge only the largest.
         var top = newlyHit[newlyHit.length - 1];
-        state.milestoneQueue.push({ habitName: habit.name, title: top.title, when: streakStart(habit) + top.ms });
+        state.milestoneQueue.push({ habitName: habit.name, title: top.custom ? top.title : tr(top.title), when: streakStart(habit) + top.ms });
         queued = true;
       }
     });
@@ -3107,7 +3109,7 @@
     var next = state.milestoneQueue.shift();
     $('milestoneHabitName').textContent = next.habitName;
     $('milestoneTitle').textContent = next.title;
-    $('milestoneSub').textContent = 'Reached ' + formatDateTime(next.when) + '. Entered in your ledger.';
+    $('milestoneSub').textContent = tr('Reached {date}. Entered in your ledger.', { date: formatDateTime(next.when) }).replace('..', '.');
     var node = $('milestoneBackdrop');
     node.classList.remove('is-closing');
     node.classList.remove('hidden');
@@ -3139,8 +3141,8 @@
     var defaults = DEFAULT_ACTIVITIES.filter(function (a) { return data.removedDefaults.indexOf(a) === -1; });
     defaults.forEach(function (a) {
       var row = el('div', 'activity-row');
-      row.appendChild(el('span', '', a));
-      var rm = el('button', 'activity-remove', 'Remove');
+      row.appendChild(el('span', '', tr(a)));
+      var rm = el('button', 'activity-remove', tr('Remove'));
       rm.addEventListener('click', function () {
         data.removedDefaults.push(a);
         saveData();
@@ -3152,9 +3154,9 @@
     data.customActivities.forEach(function (a, idx) {
       var row = el('div', 'activity-row');
       var label = el('span', '', a);
-      label.appendChild(el('span', 'is-custom', 'yours'));
+      label.appendChild(el('span', 'is-custom', tr('yours')));
       row.appendChild(label);
-      var rm = el('button', 'activity-remove', 'Remove');
+      var rm = el('button', 'activity-remove', tr('Remove'));
       rm.addEventListener('click', function () {
         data.customActivities.splice(idx, 1);
         saveData();
@@ -3164,7 +3166,7 @@
       host.appendChild(row);
     });
     if (!defaults.length && !data.customActivities.length) {
-      host.appendChild(el('p', 'empty-note', 'The list is empty, so "I’m triggered" will fall back to a breathing prompt. Add at least one idea.'));
+      host.appendChild(el('p', 'empty-note', tr('The list is empty, so "I’m triggered" will fall back to a breathing prompt. Add at least one idea.')));
     }
   }
 
@@ -3204,9 +3206,9 @@
 
   function backupAgeLabel() {
     var last = backupInfo().last;
-    if (!last) return 'Never';
+    if (!last) return tr('Never');
     var days = Math.floor((Date.now() - last) / 86400000);
-    return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : days + ' days ago';
+    return days <= 0 ? tr('Today') : days === 1 ? tr('Yesterday') : tr('{n} days ago', { n: days });
   }
 
   function maybeNudgeBackup() {
@@ -3219,7 +3221,7 @@
     if (info.nudged && now - info.nudged < BACKUP_RENUDGE) return;
     info.nudged = now;
     saveBackupInfo(info);
-    showToast(info.last ? 'A month since your last backup.' : 'Your history only lives on this phone.', { action: 'Back up', onAction: openBackupSheet, duration: 6000 });
+    showToast(info.last ? tr('A month since your last backup.') : tr('Your history only lives on this phone.'), { action: tr('Back up'), onAction: openBackupSheet, duration: 6000 });
   }
 
   // ---------- send feedback ----------
@@ -3229,13 +3231,13 @@
 
   function sendFeedback() {
     if (!NATIVE) {
-      location.href = 'mailto:' + FEEDBACK_TO + '?subject=' + encodeURIComponent('Ex Habit feedback') + '&body=' + encodeURIComponent('\n\n\nEx Habit website ' + APP_VERSION);
+      location.href = 'mailto:' + FEEDBACK_TO + '?subject=' + encodeURIComponent(tr('Ex Habit feedback')) + '&body=' + encodeURIComponent('\n\n\nEx Habit website ' + APP_VERSION);
       return;
     }
-    NATIVE.feedback(FEEDBACK_TO).then(function (opened) {
+    NATIVE.feedback(FEEDBACK_TO, tr('Ex Habit feedback')).then(function (opened) {
       if (opened) return;
-      showToast('Write to ' + FEEDBACK_TO, { action: 'Copy', duration: 8000, onAction: function () {
-        navigator.clipboard.writeText(FEEDBACK_TO).then(function () { showToast('Address copied.'); }, function () {});
+      showToast(tr('Write to {address}', { address: FEEDBACK_TO }), { action: tr('Copy'), duration: 8000, onAction: function () {
+        navigator.clipboard.writeText(FEEDBACK_TO).then(function () { showToast(tr('Address copied.')); }, function () {});
       } });
     });
   }
@@ -3245,7 +3247,7 @@
   function openBackupSheet(restoreOnly) {
     restoreOnly = restoreOnly === true;
     $('backupSheet').classList.toggle('restore-only', restoreOnly);
-    $('backupTitle').textContent = restoreOnly ? 'Restore a backup' : 'Backup & restore';
+    $('backupTitle').textContent = restoreOnly ? tr('Restore a backup') : tr('Backup & restore');
     $('backupExportArea').value = JSON.stringify(data, null, 2);
     $('backupImportArea').value = '';
     $('backupImportError').textContent = '';
@@ -3257,9 +3259,9 @@
     function showCopied() {
       markBackedUp();
       $('backupMeta').textContent = backupAgeLabel();
-      showToast('Copied. Paste it somewhere private.');
+      showToast(tr('Copied. Paste it somewhere private.'));
     }
-    function showFailed() { showToast("Couldn't copy automatically. Tap the box and copy by hand."); }
+    function showFailed() { showToast(tr("Couldn't copy automatically. Tap the box and copy by hand.")); }
     function legacy() {
       textarea.select();
       try { document.execCommand('copy') ? showCopied() : showFailed(); } catch (e) { showFailed(); }
@@ -3275,26 +3277,28 @@
     var errEl = $('backupImportError');
     var raw = $('backupImportArea').value.trim();
     if (!raw) {
-      errEl.textContent = 'Paste your backup text first.';
+      errEl.textContent = tr('Paste your backup text first.');
       return;
     }
     var parsed;
     try {
       parsed = JSON.parse(raw);
     } catch (e) {
-      errEl.textContent = "That doesn't read as backup text. Check that you copied all of it.";
+      errEl.textContent = tr("That doesn't read as backup text. Check that you copied all of it.");
       return;
     }
     if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.habits)) {
-      errEl.textContent = "That doesn't look like an Ex Habit backup.";
+      errEl.textContent = tr("That doesn't look like an Ex Habit backup.");
       return;
     }
     errEl.textContent = '';
     var count = parsed.habits.length;
     var fresh = $('backupSheet').classList.contains('restore-only');
     openConfirm(
-      fresh ? 'Restore this backup?' : 'Replace everything with this backup?',
-      fresh ? 'You get back ' + plural(count, 'habit') + (typeof parsed.pinHash === 'string' ? ' and the PIN saved in it, which replaces the one you just made.' : '. The PIN you just made stays.') : 'Everything on this device is replaced by the ' + plural(count, 'habit') + ' in the backup, including its PIN. There is no undo.',
+      fresh ? tr('Restore this backup?') : tr('Replace everything with this backup?'),
+      tr(!fresh ? 'Everything on this device is replaced by the {habits} in the backup, including its PIN. There is no undo.'
+        : typeof parsed.pinHash === 'string' ? 'You get back {habits} and the PIN saved in it, which replaces the one you just made.'
+        : 'You get back {habits}. The PIN you just made stays.', { habits: plural(count, 'habit') }),
       function () {
         var restored = normalizeData(parsed);
         // Keep whichever PIN protects this device if the backup has none.
@@ -3310,7 +3314,7 @@
         closeSheet('backupSheet');
         location.reload();
       },
-      'Restore'
+      tr('Restore')
     );
   }
 
@@ -3385,13 +3389,39 @@
     else if (darkQuery.addListener) darkQuery.addListener(applyTheme);
   }
 
-  function paintThemeControl() {
-    var pref = themePref();
-    $('themePick').querySelectorAll('.theme-opt').forEach(function (opt) {
-      var on = opt.dataset.themePref === pref;
+  function paintThemeControl() { paintChoice('themePick', themePref()); }
+
+  // The one selected in a row of choices, like Auto / Light / Dark.
+  function paintChoice(id, chosen) {
+    $(id).querySelectorAll('.theme-opt').forEach(function (opt) {
+      var on = opt.dataset.value === chosen;
       opt.classList.toggle('is-active', on);
       opt.setAttribute('aria-checked', on ? 'true' : 'false');
     });
+  }
+
+  function wireChoice(id, choose) {
+    $(id).querySelectorAll('.theme-opt').forEach(function (opt) {
+      opt.addEventListener('click', function () { choose(opt.dataset.value); });
+    });
+  }
+
+  // ---------- language ----------
+
+  var PRIVACY_PAGE = 'https://carloshalabe3-glitch.github.io/quit-it/';
+
+  function applyLanguage() {
+    LANG.paint();
+    $('privacyLink').href = PRIVACY_PAGE + (LANG.current() === 'es' ? 'privacy-es.html' : 'privacy.html');
+    document.querySelectorAll('.cal-weekdays span').forEach(function (day, i) { day.textContent = tr(WEEKDAYS[i]).charAt(0); });
+    paintChoice('langPick', LANG.pref());
+  }
+
+  function setLanguage(pref) {
+    LANG.setPref(pref);
+    applyLanguage();
+    stopBreathing();
+    renderOverview();
   }
 
   // ---------- live tick ----------
@@ -3454,9 +3484,9 @@
   }
 
   function wire() {
-    $('themePick').querySelectorAll('.theme-opt').forEach(function (opt) {
-      opt.addEventListener('click', function () { setThemePref(opt.dataset.themePref); });
-    });
+    applyLanguage();
+    wireChoice('langPick', setLanguage);
+    wireChoice('themePick', setThemePref);
     paintThemeControl();
     // iOS Safari only shows :active press states when a touch listener exists.
     document.addEventListener('touchstart', function () {}, { passive: true });
@@ -3478,8 +3508,8 @@
 
     $('forgotPinBtn').addEventListener('click', function () {
       openConfirm(
-        'Reset the app?',
-        "There is no way to recover a PIN. Resetting wipes every habit, streak, and entry on this device so you can start over. If you have a backup, you can restore it afterwards.",
+        tr('Reset the app?'),
+        tr("There is no way to recover a PIN. Resetting wipes every habit, streak, and entry on this device so you can start over. If you have a backup, you can restore it afterwards."),
         function () {
           localStorage.removeItem(STORAGE_KEY);
           localStorage.removeItem(WIDGET_NAMES_KEY);
@@ -3487,7 +3517,7 @@
           closeConfirm();
           initLockFlow();
         },
-        'Wipe and reset'
+        tr('Wipe and reset')
       );
     });
 
@@ -3546,10 +3576,10 @@
         openRelapseSheet(habit.id, new Date(y, m, d));
       } else {
         var target = onDay[onDay.length - 1];
-        openConfirm('Remove this relapse?', 'It comes off the history. If it was the most recent one, your current streak will be recalculated from the entry before it.', function () {
+        openConfirm(tr('Remove this relapse?'), tr('It comes off the history. If it was the most recent one, your current streak will be recalculated from the entry before it.'), function () {
           removeRelapseEntry(habit.id, target);
           closeConfirm();
-          showToast('Entry removed.');
+          showToast(tr('Entry removed.'));
         });
       }
     });

@@ -16,7 +16,7 @@ struct StreakWidget: Widget {
 struct StreakEntry: TimelineEntry {
     let date: Date
     let habit: WidgetHabit?
-    var message = "Open Ex Habit"
+    var message = Words.pick("Open Ex Habit", "Abre Ex Habit")
 }
 
 struct StreakProvider: AppIntentTimelineProvider {
@@ -49,6 +49,6 @@ struct StreakProvider: AppIntentTimelineProvider {
     private func entry(for choice: ChooseHabit) -> StreakEntry {
         let habits = WidgetData.read()
         guard let chosen = choice.habit else { return StreakEntry(date: .now, habit: habits.first) }
-        return StreakEntry(date: .now, habit: habits.first { $0.id == chosen.id }, message: habits.isEmpty ? "Open Ex Habit" : "Pick a habit")
+        return StreakEntry(date: .now, habit: habits.first { $0.id == chosen.id }, message: habits.isEmpty ? Words.pick("Open Ex Habit", "Abre Ex Habit") : Words.pick("Pick a habit", "Elige un hábito"))
     }
 }

@@ -17,10 +17,8 @@ struct WidgetHabit: Codable, Equatable, Sendable {
 enum WidgetData {
     static let day: Double = 86_400
 
-    private static var url: URL? {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.carloshalabe.exhabit")?
-            .appending(path: "widgets.json")
-    }
+    fileprivate static let folder = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.carloshalabe.exhabit")
+    private static let url = folder?.appending(path: "widgets.json")
 
     static func read() -> [WidgetHabit] {
         guard let url, let data = try? Data(contentsOf: url) else { return [] }
@@ -29,10 +27,11 @@ enum WidgetData {
 
     /// Returns true when the file changed, so the widgets need redrawing.
     static func update(from saved: [String: String]) -> Bool {
+        let newLanguage = Words.choose(saved["ledger.lang"])
         let habits = habits(from: saved)
-        guard let url, habits != read(), let data = try? JSONEncoder().encode(habits) else { return false }
+        guard let url, habits != read(), let data = try? JSONEncoder().encode(habits) else { return newLanguage }
         // Lock Screen widgets have to read it while the iPhone is locked.
-        return (try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])) != nil
+        return (try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])) != nil || newLanguage
     }
 
     static func habits(from saved: [String: String]) -> [WidgetHabit] {
@@ -48,7 +47,7 @@ enum WidgetData {
             let own = (habit["customMilestones"] as? [[String: Any]] ?? []).compactMap { goal -> WidgetHabit.Goal? in
                 guard let days = goal["days"] as? Double, days > 0 else { return nil }
                 let label = showNames ? goal["label"] as? String ?? "" : ""
-                return .init(seconds: days * day, title: label.isEmpty ? (days == 1 ? "1 day" : "\(days.formatted()) days") : label)
+                return .init(seconds: days * day, title: label)   // no title: Words names it by its days
             }
             return WidgetHabit(id: id, name: showNames ? habit["name"] as? String : nil,
                                start: Date(timeIntervalSince1970: start / 1000),
@@ -78,10 +77,39 @@ struct Streak {
         today = passed / WidgetData.day - Double(days)
         let (count, word) = days >= 1 ? (days, "day") : passed >= 3600 ? (Int(passed / 3600), "hour") : (Int(passed / 60), "minute")
         value = count
-        unit = count == 1 ? word : word + "s"
+        unit = Words.unit(word, count)
         let next = habit.goals.first { $0.seconds > passed }
         let previous = habit.goals.last { $0.seconds <= passed }?.seconds ?? 0
-        goal = next?.title
+        goal = next.map(Words.goal)
         progress = next.map { min(1, max(0, (passed - previous) / ($0.seconds - previous))) } ?? 1
+    }
+}
+
+/// The few words on the widgets, in the language chosen in the app's Settings, or else the iPhone's.
+/// The Add Widget menu is iOS's own, so its texts are in Localizable.strings instead.
+enum Words {
+    private static let file = WidgetData.folder?.appending(path: "language.txt")
+    private static var chosen: String? { file.flatMap { try? String(contentsOf: $0, encoding: .utf8) }.flatMap { $0.isEmpty ? nil : $0 } }
+
+    static var spanish: Bool { (chosen ?? Bundle.main.preferredLocalizations.first ?? "en").hasPrefix("es") }
+
+    /// Returns true when the choice changed.
+    static func choose(_ language: String?) -> Bool {
+        guard let file, language != chosen else { return false }
+        return (try? Data((language ?? "").utf8).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])) != nil
+    }
+
+    static func pick(_ english: String, _ spanish: String) -> String { self.spanish ? spanish : english }
+
+    static func unit(_ word: String, _ count: Int) -> String {
+        let spanish = ["day": "día", "hour": "hora", "minute": "minuto"]
+        return pick(word, spanish[word] ?? word) + (count == 1 ? "" : "s")
+    }
+
+    static func goal(_ goal: WidgetHabit.Goal) -> String {
+        let days = Int(goal.seconds / WidgetData.day)
+        let standard = [1: "1 día", 3: "3 días", 7: "1 semana", 14: "2 semanas", 30: "1 mes", 91: "3 meses", 182: "6 meses", 365: "1 año"]
+        if let own = standard[days], WidgetData.standardGoals.contains(goal) { return pick(goal.title, own) }
+        return goal.title.isEmpty ? "\(days.formatted()) \(unit("day", days))" : goal.title
     }
 }

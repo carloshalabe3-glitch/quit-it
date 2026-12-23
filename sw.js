@@ -1,8 +1,9 @@
-var CACHE_NAME = 'quit-it-v42';
+var CACHE_NAME = 'quit-it-v43';
 var ASSETS = [
   './',
   './index.html',
   './style.css',
+  './lang.js',
   './app.js',
   './manifest.json',
   './icons/icon-192.png',

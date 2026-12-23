@@ -27,7 +27,7 @@ struct StreakView: View {
     @ViewBuilder private func content(_ habit: WidgetHabit, _ streak: Streak) -> some View {
         switch family {
         case .accessoryInline:
-            Text("\(streak.value) \(streak.unit) clean")
+            Text(verbatim: clean(streak))
         case .accessoryCircular:
             Gauge(value: streak.progress) { EmptyView() } currentValueLabel: {
                 VStack(spacing: -2) {
@@ -113,15 +113,19 @@ struct StreakView: View {
     }
 
     private func goal(_ streak: Streak, size: CGFloat) -> some View {
-        Label(streak.goal ?? "All reached", systemImage: "flag")
+        Label(streak.goal ?? Words.pick("All reached", "Todas cumplidas"), systemImage: "flag")
             .labelStyle(TightLabel())
             .font(.system(size: size, weight: .medium))
             .foregroundStyle(ink.soft)
             .lineLimit(1)
     }
 
+    private func clean(_ streak: Streak) -> String {
+        "\(streak.value) \(streak.unit) " + Words.pick("clean", "sin recaer")
+    }
+
     private func spoken(_ habit: WidgetHabit, _ streak: Streak) -> String {
-        let count = "\(streak.value) \(streak.unit) clean. " + (streak.goal.map { "Next goal \($0)." } ?? "Every goal reached.")
+        let count = clean(streak) + ". " + (streak.goal.map { Words.pick("Next goal \($0).", "Próxima meta: \($0).") } ?? Words.pick("Every goal reached.", "Todas las metas cumplidas."))
         return habit.name.map { "\($0), \(count)" } ?? count
     }
 }

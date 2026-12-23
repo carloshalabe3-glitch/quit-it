@@ -73,6 +73,7 @@ final class WebViewController: UIViewController {
         let copy = saved.read()
         if !copy.isEmpty { updateWidgets(copy) }
         let boot: [String: Any] = ["saved": copy, "faceId": hasFaceID,
+                                   "language": Bundle.main.preferredLocalizations.first ?? "en",
                                    "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""]
         guard let file = Bundle.main.url(forResource: "Bridge", withExtension: "js"),
               let script = try? String(contentsOf: file, encoding: .utf8),
@@ -106,14 +107,13 @@ final class WebViewController: UIViewController {
         context.localizedFallbackTitle = ""   // the app's own PIN is the fallback
         checkingFace = true
         defer { checkingFace = false }
-        return (try? await context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: "Unlock Ex Habit")) ?? false
+        return (try? await context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: String(localized: "Unlock Ex Habit"))) ?? false
     }
 
     /// Apple's mail sheet, or another mail app. False when this iPhone can't send mail.
-    private func feedback(to address: String) async -> Bool {
+    private func feedback(to address: String, subject: String) async -> Bool {
         let info = Bundle.main.infoDictionary ?? [:]
         let version = "\(info["CFBundleShortVersionString"] ?? "?") (\(info["CFBundleVersion"] ?? "?"))"
-        let subject = "Ex Habit feedback"
         let body = "\n\n\nEx Habit \(version)\niPhone, iOS \(UIDevice.current.systemVersion)"
         if MFMailComposeViewController.canSendMail(), presentedViewController == nil {
             let mail = MFMailComposeViewController()
@@ -165,7 +165,7 @@ extension WebViewController: WKScriptMessageHandlerWithReply {
         case "faceId":
             return (await checkFace(), nil)
         case "feedback":
-            return (await feedback(to: body["to"] as? String ?? ""), nil)
+            return (await feedback(to: body["to"] as? String ?? "", subject: body["subject"] as? String ?? "Ex Habit"), nil)
         case "share":
             guard let image = body["image"] as? String, let filename = body["filename"] as? String else { return (false, nil) }
             return (await share(image: image, filename: filename), nil)

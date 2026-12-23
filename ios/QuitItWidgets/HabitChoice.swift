@@ -16,7 +16,7 @@ struct HabitChoiceQuery: EntityQuery {
     func suggestedEntities() async throws -> [HabitChoice] {
         WidgetData.read().enumerated().map { index, habit in
             let streak = Streak(habit, at: .now)
-            return HabitChoice(id: habit.id, title: habit.name ?? "Habit \(index + 1)", detail: "\(streak.value) \(streak.unit)")
+            return HabitChoice(id: habit.id, title: habit.name ?? Words.pick("Habit", "Hábito") + " \(index + 1)", detail: "\(streak.value) \(streak.unit)")
         }
     }
 
@@ -27,7 +27,7 @@ struct HabitChoiceQuery: EntityQuery {
     func entities(for identifiers: [String]) async throws -> [HabitChoice] {
         let current = try await suggestedEntities()
         return identifiers.map { id in
-            current.first { $0.id == id } ?? HabitChoice(id: id, title: "Removed habit", detail: "Pick another one")
+            current.first { $0.id == id } ?? HabitChoice(id: id, title: Words.pick("Removed habit", "Hábito eliminado"), detail: Words.pick("Pick another one", "Elige otro"))
         }
     }
 }

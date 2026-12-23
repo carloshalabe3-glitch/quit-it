@@ -26,6 +26,7 @@
 <link rel="icon" href="icons/icon-192.png">
 
 <link rel="stylesheet" href="style.css">
+<script src="lang.js"></script>
 </head>
 <body>
 <div class="top-edge" aria-hidden="true"></div>
@@ -287,9 +288,18 @@
     <section class="set-group">
       <h2>Appearance</h2>
       <div class="theme-pick" id="themePick" role="radiogroup" aria-label="Appearance">
-        <button class="theme-opt" data-theme-pref="auto" role="radio">Auto</button>
-        <button class="theme-opt" data-theme-pref="light" role="radio">Light</button>
-        <button class="theme-opt" data-theme-pref="dark" role="radio">Dark</button>
+        <button class="theme-opt" data-value="auto" role="radio">Auto</button>
+        <button class="theme-opt" data-value="light" role="radio">Light</button>
+        <button class="theme-opt" data-value="dark" role="radio">Dark</button>
+      </div>
+    </section>
+
+    <section class="set-group">
+      <h2>Language</h2>
+      <div class="theme-pick" id="langPick" role="radiogroup" aria-label="Language">
+        <button class="theme-opt" data-value="auto" role="radio">Auto</button>
+        <button class="theme-opt" data-value="en" role="radio" lang="en">English</button>
+        <button class="theme-opt" data-value="es" role="radio" lang="es">Español</button>
       </div>
     </section>
 
@@ -306,7 +316,7 @@
       <h2>About</h2>
       <div class="set-card">
         <button class="set-row" id="feedbackBtn"><svg aria-hidden="true"><use href="#sym-mail"/></svg><span class="set-label">Send feedback<svg class="set-chev" aria-hidden="true"><use href="#sym-chev"/></svg></span></button>
-        <a class="set-row" href="https://carloshalabe3-glitch.github.io/quit-it/privacy.html" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#sym-lock"/></svg><span class="set-label">Privacy policy<svg class="set-chev" aria-hidden="true"><use href="#sym-chev"/></svg></span></a>
+        <a class="set-row" id="privacyLink" href="https://carloshalabe3-glitch.github.io/quit-it/privacy.html" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#sym-lock"/></svg><span class="set-label">Privacy policy<svg class="set-chev" aria-hidden="true"><use href="#sym-chev"/></svg></span></a>
       </div>
       <p>Ex Habit tracks habits. It isn&rsquo;t medical care.</p>
       <p id="aboutVersion"></p>

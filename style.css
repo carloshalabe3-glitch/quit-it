@@ -1146,3 +1146,6 @@ body.returning .habit-card, body.returning .empty-state { animation: none; }
   .trigger-shell { border-color: transparent; }
   .pin-shell { border: none; }
 }
+
+/* lang.js: nothing shows until the page is in the chosen language */
+.is-translating body { visibility: hidden; }
