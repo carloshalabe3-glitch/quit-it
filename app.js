@@ -855,8 +855,8 @@
     navigator.credentials.create({
       publicKey: {
         challenge: randomBytes(32),
-        rp: { name: 'Quit it' },
-        user: { id: randomBytes(16), name: 'Quit it', displayName: 'Quit it lock screen' },
+        rp: { name: 'Ex Habit' },
+        user: { id: randomBytes(16), name: 'Ex Habit', displayName: 'Ex Habit lock screen' },
         pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
         authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
         timeout: 60000,
@@ -2078,7 +2078,7 @@
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
     ctx.font = '700 46px ' + CARD_SERIF;
-    ctx.fillText('Quit it', M + 62, 121);
+    ctx.fillText('Ex Habit', M + 62, 121);
     ctx.fillStyle = INK2;
     ctx.font = '600 21px ' + CARD_SANS;
     var dateText = new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase();
@@ -3206,7 +3206,7 @@
       return;
     }
     if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.habits)) {
-      errEl.textContent = "That doesn't look like a Quit it backup.";
+      errEl.textContent = "That doesn't look like an Ex Habit backup.";
       return;
     }
     errEl.textContent = '';

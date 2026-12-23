@@ -1,6 +1,6 @@
 {
-  "name": "Quit it — Habit Tracker",
-  "short_name": "Quit it",
+  "name": "Ex Habit — Habit Tracker",
+  "short_name": "Ex Habit",
   "description": "A private ledger for quitting habits and tracking clean streaks.",
   "start_url": "./index.html",
   "scope": "./",

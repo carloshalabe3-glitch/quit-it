@@ -18,7 +18,7 @@ enum WidgetData {
     static let day: Double = 86_400
 
     private static var url: URL? {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.carloshalabe.quitit")?
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.carloshalabe.exhabit")?
             .appending(path: "widgets.json")
     }
 

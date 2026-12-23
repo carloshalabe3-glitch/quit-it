@@ -80,7 +80,7 @@ final class WebViewController: UIViewController {
         context.localizedFallbackTitle = ""   // the app's own PIN is the fallback
         checkingFace = true
         defer { checkingFace = false }
-        return (try? await context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: "Unlock Quit It")) ?? false
+        return (try? await context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: "Unlock Ex Habit")) ?? false
     }
 
     private func share(image dataURL: String, filename: String) async -> Bool {

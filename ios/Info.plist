@@ -7,7 +7,7 @@
 	<key>UIApplicationSceneManifest</key>
 	<dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
 	<key>ITSAppUsesNonExemptEncryption</key><false/>
-	<key>NSFaceIDUsageDescription</key><string>Unlock Quit It with your face instead of your PIN.</string>
+	<key>NSFaceIDUsageDescription</key><string>Unlock Ex Habit with your face instead of your PIN.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key><string>Save your streak card to your photos.</string>
 </dict>
 </plist>
