@@ -127,7 +127,11 @@ extension WebViewController: WKScriptMessageHandlerWithReply {
 
 extension WebViewController: WKNavigationDelegate {
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
-        action.request.url?.scheme == "quitit" ? .allow : .cancel
+        guard let url = action.request.url else { return .cancel }
+        if url.scheme == "quitit" { return .allow }
+        // The privacy policy opens in Safari.
+        if url.scheme == "https", action.navigationType == .linkActivated { await UIApplication.shared.open(url) }
+        return .cancel
     }
 
     // iOS can stop the page while the app is in the background; start it again, locked.

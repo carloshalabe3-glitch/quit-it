@@ -136,6 +136,7 @@
       <li><svg aria-hidden="true"><use href="#sym-lock"/></svg><div><b>Only on this iPhone</b>No account. Nothing gets sent.</div></li>
     </ul>
     <button class="ink-pill" id="onboardAddBtn">Add your first habit</button>
+    <button class="text-link onboard-restore" id="onboardRestoreBtn">Restore a backup</button>
   </div>
 </div>
 
@@ -296,6 +297,7 @@
       <div class="set-card">
         <button class="set-row" id="backupBtn"><svg aria-hidden="true"><use href="#sym-save"/></svg><span class="set-label">Backup<span class="set-meta" id="backupMeta"></span><svg class="set-chev" aria-hidden="true"><use href="#sym-chev"/></svg></span></button>
         <button class="set-row" id="archivedBtn"><svg aria-hidden="true"><use href="#sym-box"/></svg><span class="set-label">Archived<span class="set-meta" id="archivedCount"></span><svg class="set-chev" aria-hidden="true"><use href="#sym-chev"/></svg></span></button>
+        <a class="set-row" href="https://carloshalabe3-glitch.github.io/quit-it/privacy.html" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#sym-lock"/></svg><span class="set-label">Privacy policy<svg class="set-chev" aria-hidden="true"><use href="#sym-chev"/></svg></span></a>
       </div>
       <p>Everything stays on this iPhone, so keep a backup.<br>Ex Habit tracks habits. It isn&rsquo;t medical care.</p>
       <p id="aboutVersion"></p>
@@ -344,7 +346,7 @@
     <h2 id="habitSheetTitle">Add a habit</h2>
     <div class="field">
       <label for="habitNameInput">What are you quitting?</label>
-      <input type="text" id="habitNameInput" placeholder="e.g. porn, nicotine, doomscrolling" maxlength="40" autocomplete="off">
+      <input type="text" id="habitNameInput" placeholder="e.g. nicotine, doomscrolling, soda" maxlength="40" autocomplete="off">
     </div>
     <div class="field">
       <label>Icon <span class="opt">optional</span></label>
@@ -484,15 +486,15 @@
 <div id="backupSheet" class="sheet-backdrop hidden" data-sheet>
   <div class="sheet" role="dialog" aria-modal="true">
     <div class="sheet-handle"></div>
-    <h2>Backup &amp; restore</h2>
-    <p class="sheet-text">Your backup is a block of text. Keep it somewhere private: a password manager, a locked note. It contains everything, including your habit names.</p>
-    <div class="field">
+    <h2 id="backupTitle">Backup &amp; restore</h2>
+    <p class="sheet-text backup-export">Your backup is a block of text. Keep it somewhere private: a password manager, a locked note. It contains everything, including your habit names.</p>
+    <div class="field backup-export">
       <label for="backupExportArea">Your backup</label>
       <textarea id="backupExportArea" class="mono-area" readonly rows="4"></textarea>
     </div>
-    <button class="btn btn-block" id="backupCopyBtn">Copy backup text</button>
+    <button class="btn btn-block backup-export" id="backupCopyBtn">Copy backup text</button>
 
-    <div class="divider"></div>
+    <div class="divider backup-export"></div>
 
     <div class="field">
       <label for="backupImportArea">Restore from a backup</label>

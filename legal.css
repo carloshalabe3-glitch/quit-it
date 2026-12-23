@@ -1,0 +1,18 @@
+/* Privacy and support pages, in the app's paper and ink. */
+:root { color-scheme: light dark; --ground: #F1EDE1; --card: #FFFDF8; --ink: #1A1A1A; --ink-2: #5A574E; --line: #DCD5C4; --serif: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif; }
+@media (prefers-color-scheme: dark) { :root { --ground: #12110F; --card: #211F1C; --ink: #EFEAE0; --ink-2: #B4AEA1; --line: #37332D; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 17px/1.55 -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+main { max-width: 640px; margin: 0 auto; padding: 32px 22px 64px; }
+header img { display: block; border-radius: 13px; }
+h1, h2 { font-family: var(--serif); letter-spacing: -0.02em; line-height: 1.15; }
+h1 { font-size: 2.3rem; margin: 22px 0 4px; }
+h2 { font-size: 1.35rem; margin: 32px 0 6px; }
+h3 { font-size: 1.05rem; margin: 22px 0 2px; }
+p, ul { margin: 6px 0; }
+ul { padding-left: 20px; }
+li { margin: 7px 0; }
+.meta { color: var(--ink-2); font-size: 0.9rem; }
+.lead { margin: 20px 0; padding: 18px 20px; border-radius: 22px; background: var(--card); font-size: 1.12rem; }
+a { color: inherit; text-decoration-color: #E8B923; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--ink-2); font-size: 0.9rem; }

@@ -869,6 +869,26 @@
     });
   }
 
+  // iOS slides the whole page up for the keyboard, which pushes tall sheets under the clock.
+  // Tell the styles which part of the screen is really visible instead.
+  function trackKeyboard() {
+    var view = window.visualViewport;
+    if (!view) return;
+    var root = document.documentElement;
+    function update() {
+      var up = view.scale < 1.01 && root.clientHeight - view.height > 120;
+      var opened = up && !root.classList.contains('keyboard-up');
+      root.classList.toggle('keyboard-up', up);
+      if (!up) return;
+      root.style.setProperty('--seen-top', view.offsetTop + 'px');
+      root.style.setProperty('--seen-height', view.height + 'px');
+      var field = document.activeElement;
+      if (opened && field && field.closest('.sheet')) field.scrollIntoView({ block: 'center' });
+    }
+    view.addEventListener('resize', update);
+    view.addEventListener('scroll', update);
+  }
+
   // iPhone app only: widgets sit outside the PIN, so they carry no names unless asked to.
   var WIDGET_NAMES_KEY = 'ledger.widgetNames';
 
@@ -3165,7 +3185,10 @@
 
   // ---------- backup & restore ----------
 
-  function openBackupSheet() {
+  function openBackupSheet(restoreOnly) {
+    restoreOnly = restoreOnly === true;
+    $('backupSheet').classList.toggle('restore-only', restoreOnly);
+    $('backupTitle').textContent = restoreOnly ? 'Restore a backup' : 'Backup & restore';
     $('backupExportArea').value = JSON.stringify(data, null, 2);
     $('backupImportArea').value = '';
     $('backupImportError').textContent = '';
@@ -3211,9 +3234,10 @@
     }
     errEl.textContent = '';
     var count = parsed.habits.length;
+    var fresh = $('backupSheet').classList.contains('restore-only');
     openConfirm(
-      'Replace everything with this backup?',
-      'Everything on this device is replaced by the ' + plural(count, 'habit') + ' in the backup, including its PIN. There is no undo.',
+      fresh ? 'Restore this backup?' : 'Replace everything with this backup?',
+      fresh ? 'You get back ' + plural(count, 'habit') + (typeof parsed.pinHash === 'string' ? ' and the PIN saved in it, which replaces the one you just made.' : '. The PIN you just made stays.') : 'Everything on this device is replaced by the ' + plural(count, 'habit') + ' in the backup, including its PIN. There is no undo.',
       function () {
         var restored = normalizeData(parsed);
         // Keep whichever PIN protects this device if the backup has none.
@@ -3224,6 +3248,7 @@
         // Don't celebrate a backlog of milestones the moment the backup lands.
         data.habits.forEach(resyncMilestonesHit);
         saveData();
+        markBackedUp(); // the text they just pasted is a backup
         closeConfirm();
         closeSheet('backupSheet');
         location.reload();
@@ -3411,6 +3436,7 @@
 
     // onboarding
     $('onboardAddBtn').addEventListener('click', function () { openHabitSheet(null); });
+    $('onboardRestoreBtn').addEventListener('click', function () { openBackupSheet(true); });
 
     // home
     $('addHabitBtn').addEventListener('click', function () { openHabitSheet(null); });
@@ -3518,6 +3544,8 @@
     });
 
     wireSheetBackdrops();
+
+    trackKeyboard();
 
     // physical keyboard support for pin entry (desktop convenience)
     document.addEventListener('keydown', function (e) {
